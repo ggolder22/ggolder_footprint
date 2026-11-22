@@ -2072,7 +2072,7 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
     const step = (n, title, items, tip) => `<div class="help-step"><div class="help-num">${n}</div><div><h3>${title}</h3><ol class="help-list">${items.map((i) => `<li>${i}</li>`).join('')}</ol>${tip ? `<div class="help-tip">💡 ${tip}</div>` : ''}</div></div>`;
     const faq = (q, a) => `<details class="faq"><summary>${q}</summary><div>${a}</div></details>`;
     const btn = (t) => `<span class="kbd">${t}</span>`;
-    const sections = [['h-primera', 'Primera vez'], ['h-cliente', 'Cada cliente'], ['h-huella', 'Cada huella'], ['h-fuentes', 'Cargar fuentes'], ['h-informe', 'Informe'], ['h-etiquetas', 'Etiquetas'], ['h-glosario', 'Glosario'], ['h-problemas', 'Problemas']];
+    const sections = [['h-primera', 'Primera vez'], ['h-cliente', 'Cada cliente'], ['h-huella', 'Cada huella'], ['h-fuentes', 'Cargar fuentes'], ['h-informe', 'Resultados e informe'], ['h-documento', 'Qué incluye el informe'], ['h-etiquetas', 'Etiquetas'], ['h-glosario', 'Glosario'], ['h-problemas', 'Preguntas frecuentes']];
     return pageHead('Ayuda', 'Instrucciones de uso', 'Guía paso a paso. Seguí las secciones en orden la primera vez; después usala como consulta.') + `
       <div class="help-index">${sections.map(([id, t]) => `<button class="chip" data-action="scroll-to" data-target="${id}">${t}</button>`).join('')}</div>
 
@@ -2092,15 +2092,20 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
         ${step(1, 'Creá tu cuenta', [
           `Tocá ${btn('Crear cuenta')} en la pantalla de ingreso.`,
           'Completá nombre, empresa, email y una contraseña de 8 caracteres o más.',
-          'Revisá tu correo y abrí el enlace de confirmación.',
+          'Revisá tu correo y abrí el enlace de confirmación. Puede llegar en inglés, desde <em>Supabase Auth</em>, con el enlace <em>Confirm email address</em>.',
           'Volvé al sitio e ingresá con tu email y contraseña.',
         ], 'Si el correo no llega, revisá la carpeta de spam.')}
-        ${step(2, 'Cargá tu API key de Climatiq', [
+        ${step(2, 'Cargá tus datos de emisor', [
+          `Tocá ${btn('Mi cuenta')} → sección <strong>Datos del emisor de los informes</strong>.`,
+          'Completá empresa emisora (por ejemplo, CSPM), profesional responsable, título, matrícula profesional, registro de consultor ambiental (RCA), función y contacto.',
+          'En <strong>Certificaciones</strong> escribí una por línea (cursos, habilitaciones, registros).',
+          `Tocá ${btn('Guardar datos del emisor')}.`,
+        ], 'Estos datos aparecen en la portada, el membrete de cada página, la hoja de datos y certificaciones, la firma y la contraportada de todos tus informes.')}
+        ${step(3, 'Cargá tu API key de Climatiq (opcional)', [
           'Entrá a <a href="https://www.climatiq.io" target="_blank" rel="noopener">climatiq.io</a>, creá una cuenta gratis y copiá tu API key.',
-          `En la app, tocá ${btn('Mi cuenta')} (arriba a la derecha).`,
-          `Pegá la key y tocá ${btn('Guardar key')}.`,
+          `En ${btn('Mi cuenta')}, pegala y tocá ${btn('Guardar key')}.`,
           `Tocá ${btn('Probar conexión')}: tiene que aparecer “✓ Conexión correcta”.`,
-        ], 'Es opcional: sin key podés trabajar igual, solo con los factores propios de cada cliente.')}
+        ], 'Sin key podés trabajar igual, solo con los factores propios de cada cliente.')}
       </div>
 
       <div class="card" id="h-cliente"><h2>B. Para cada cliente</h2>
@@ -2116,7 +2121,12 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
           `Pegá con <strong>Ctrl + V</strong> y tocá ${btn('Revisar')}.`,
           `Revisá la tabla: cada fila tiene que decir <span class="badge ok">OK</span>. Después tocá ${btn('Importar')}.`,
         ], 'También podés cargar factores de a uno con “+ Nuevo factor”. Anotá siempre de dónde sale cada factor (columna Fuente): el informe lo muestra.')}
-        ${step(3, 'Atajo: importá un estudio completo desde Excel', [`En ${btn('Clientes')} (o dentro del cliente) tocá ${btn('Importar desde Excel')}.`, 'Elegí uno o más Excel con la estructura del bootcamp (LEEME, Evidencias, Biblioteca_FE y Matriz_Clasificacion).', `Revisá la vista previa y tocá ${btn('Importar')}: se crean el cliente, la biblioteca de factores y cada huella con sus fuentes, justificaciones, exclusiones y un plan inicial.`], 'Después revisá cada paso: las categorías sin datos quedan excluidas con una justificación genérica que conviene adaptar.')}
+        ${step(3, 'Atajo: importá un estudio completo desde Excel', [
+          `En ${btn('Clientes')} (o dentro del cliente) tocá ${btn('Importar desde Excel')}.`,
+          'Elegí uno o más Excel con la estructura del bootcamp (hojas LEEME, Evidencias, Biblioteca_FE y Matriz_Clasificacion).',
+          'En la vista previa elegí si se importa en un <strong>cliente nuevo</strong> o en uno existente.',
+          `Tocá ${btn('Importar')}: se crean la biblioteca de factores y cada huella con sus fuentes, justificaciones, exclusiones, escenarios o sensibilidad, y un plan inicial con los quick wins.`,
+        ], 'Después revisá cada paso: las categorías sin datos quedan excluidas con una justificación genérica que conviene adaptar al cliente.')}
       </div>
 
       <div class="card" id="h-huella"><h2>C. Para cada huella</h2>
@@ -2131,6 +2141,10 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
           '<strong>Evento:</strong> datos y asistentes → componentes (montaje, visitantes, catering…) → fuentes → resultados → escenarios de reducción → hotspots y plan de mejora → gestión ISO 20121 → calidad → informe.',
           '<strong>Producto:</strong> producto y unidad (por ejemplo, 1 caja) → etapas → fuentes → resultados → sensibilidad → hotspots y plan de mejora → calidad → informe.',
         ], 'Todo se guarda solo mientras escribís. Arriba vas a ver “Guardado”.')}
+        ${step(3, 'Límites de informe (huella organizacional)', [
+          'Para cada categoría del Alcance 3 elegí <strong>Incluida</strong> o <strong>Excluida</strong> y marcá los criterios de relevancia.',
+          'Si la excluís, escribí la justificación y un <strong>plan de mejora</strong> (qué dato hace falta y quién lo tiene).',
+        ], 'Si la justificación es solo “no hay datos”, la app avisa: la falta de datos no alcanza para excluir una fuente significativa.')}
       </div>
 
       <div class="card" id="h-fuentes"><h2>D. Cargar una fuente (el paso más importante)</h2>
@@ -2138,14 +2152,14 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
         ${step(1, 'Agregala', [
           'Elegí la instalación, el componente o la etapa (y, en la huella organizacional, la categoría).',
           `Tocá ${btn('+ Agregar fuente')}. Se abre la ficha de la fuente.`,
-        ])}
+        ], `Para fuentes parecidas usá ${btn('Duplicar')} y cambiá solo lo que difiere.`)}
         ${step(2, 'Completá la ficha', [
           '<strong>Descripción:</strong> por ejemplo, “Gas de caldera”.',
-          '<strong>¿Se incluye?</strong> Sí. Si elegís No, escribí por qué.',
+          '<strong>¿Se incluye?</strong> Sí. Si elegís No, escribí por qué y el plan de mejora.',
+          '<strong>Categoría ISO 14064-1</strong> (huella organizacional): viene sugerida; si la cambiás, justificá el cambio. En la ficha aparece como <span class="badge">ISO 3*</span>.',
           '<strong>Factor:</strong> elegí <em>Biblioteca del cliente</em> y seleccioná el factor (por ejemplo, NG — Gas natural). O elegí <em>Climatiq</em> y tocá “Buscar factor”.',
-          '<strong>Dato de actividad:</strong> la cantidad, por ejemplo 11.500.',
-          '<strong>Unidad:</strong> la del dato, por ejemplo m³. Si no coincide con la del factor, la app la convierte o te avisa.',
-          '<strong>Evidencia y responsable:</strong> qué documento respalda el dato y quién lo dio.',
+          '<strong>Dato de actividad y unidad:</strong> por ejemplo 11.500 m³. Si la unidad no coincide con la del factor, la app la convierte o te avisa.',
+          '<strong>Evidencia y responsable:</strong> qué documento respalda el dato y quién lo dio. Completá también calidad/supuestos y observaciones: van a la memoria de cálculo.',
         ], 'Si usás la biblioteca, el resultado aparece al instante en verde: “23.000,00 kgCO₂e”. Con Climatiq, tocá “Calcular emisiones”.')}
         ${step(3, 'Revisá los avisos', [
           '<span class="badge err">Inválida</span> en rojo: hay que corregir algo; abrí la fuente y leé el mensaje.',
@@ -2159,15 +2173,39 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
           `Paso ${btn('Resultados')}: totales, gráficos y detalle por fuente.`,
           'Si dice <span class="badge warn">PARCIAL</span>, todavía faltan fuentes. Sirve para trabajar, pero no para comunicar.',
         ])}
-        ${step(2, 'Hotspots y plan de mejora', ['La app ordena las fuentes de mayor a menor y marca como <strong>hotspots</strong> las que explican el 80% de las emisiones.', 'Propone <strong>quick wins</strong> (esfuerzo bajo, plazo corto) y otras acciones: tocá <em>Agregar</em> para sumarlas al plan, o cargá acciones propias.', 'Ajustá el % de reducción, el plazo y el responsable con el cliente: el informe muestra el potencial total de reducción.'])}
+        ${step(2, 'Hotspots y plan de mejora', [
+          'La app ordena las fuentes de mayor a menor y marca como <strong>hotspots</strong> las que explican el 80% de las emisiones.',
+          `Propone <strong>quick wins</strong> (esfuerzo bajo, plazo corto) y otras acciones: tocá ${btn('Agregar')} para sumarlas al plan, o ${btn('+ Acción propia')}.`,
+          'Ajustá el % de reducción, el esfuerzo, el plazo y el responsable con el cliente: el informe muestra el potencial total de reducción.',
+        ], 'Los porcentajes sugeridos son rangos típicos de referencia: validalos con datos del cliente.')}
         ${step(3, 'Revisá la calidad', [
           `Paso ${btn('Calidad y validación')}: resolvé lo que diga “Pendiente”.`,
           'Tildá los principios al final de la página.',
         ])}
-        ${step(4, 'Descargá o emití el informe', [
-          `${btn('Descargar Word')}: lo podés bajar en cualquier momento. Si falta algo, sale marcado como BORRADOR.`,
-          `${btn('Emitir informe')}: se habilita con el 100% y sin errores. Guarda una versión final que no se puede modificar (v1, v2…) y descarga el Word.`,
-        ], 'Si cambiás algo después de emitir, la huella vuelve a borrador, pero la versión emitida queda guardada y la podés volver a descargar.')}
+        ${step(4, 'Completá los textos y las firmas del informe', [
+          `En el paso ${btn('Informe')}, completá <strong>Revisado por</strong> y <strong>Aprobado por (cliente)</strong>: aparecen en el control del documento.`,
+          'Opcional: escribí tu propia <strong>Introducción</strong> y tus <strong>Conclusiones</strong>. Si los dejás vacíos, la app los redacta con los datos del estudio.',
+        ])}
+        ${step(5, 'Descargá, emití o imprimí', [
+          `${btn('Descargar Word')}: borrador de trabajo, editable. Podés bajarlo en cualquier momento; si falta algo, sale marcado como BORRADOR. No guarda nada.`,
+          `${btn('Emitir informe (versión N)')}: versión final para entregar. Se habilita con el 100% y sin errores; te pide una <strong>descripción del cambio</strong>, guarda una copia que no se puede modificar y descarga el Word “vN”.`,
+          `${btn('Imprimir / PDF')}: abre la impresión del navegador (podés elegir “Guardar como PDF”). Es una salida rápida; el Word tiene mejor formato.`,
+        ], 'Las versiones anteriores quedan en el paso Informe, cuadro “Versiones emitidas”, con su botón para volver a descargarlas.')}
+      </div>
+
+      <div class="card" id="h-documento"><h2>Qué incluye el informe Word</h2>
+        <ol class="help-list">
+          <li><strong>Portada</strong>: empresa emisora, tipo de informe, estudio, cliente, código del documento, versión, fecha y quién lo elaboró.</li>
+          <li><strong>Control del documento</strong>: estado, elaborado, revisado y aprobado por, e <strong>historial de versiones</strong> con la descripción de cada cambio.</li>
+          <li><strong>Índice</strong> con números de página.</li>
+          <li>Capítulos numerados: resumen ejecutivo, introducción y contexto, límites y alcance, resultados, <strong>hotspots</strong>, <strong>quick wins</strong>, <strong>plan de acción</strong>, plan de mejora de los datos, metodología, exclusiones, calidad e incertidumbre, conclusiones y declaración.</li>
+          <li><strong>Anexo A — Memoria de cálculo</strong>: cada fuente con dato × factor = resultado, evidencia, responsable y supuestos.</li>
+          <li><strong>Anexo B — Factores de emisión</strong> utilizados y su fuente.</li>
+          <li><strong>Glosario</strong> según el tipo de huella.</li>
+          <li><strong>Datos del emisor y certificaciones</strong>: tus matrículas, certificaciones, declaración de responsabilidad profesional y firma.</li>
+          <li><strong>Contraportada</strong>.</li>
+        </ol>
+        <p class="muted small">Cada página interior lleva <strong>membrete superior</strong> (empresa emisora · título y cliente · código, versión y fecha) e <strong>inferior</strong> (empresa y profesional · página X de Y · confidencialidad).</p>
       </div>
 
       <div class="card" id="h-etiquetas"><h2>Qué significa cada etiqueta</h2>
@@ -2177,6 +2215,9 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
           <tr><td><span class="badge err">Inválida</span></td><td>Falta un dato o las unidades no coinciden. No suma al total.</td></tr>
           <tr><td><span class="badge warn">Sin decidir</span></td><td>Falta indicar si la fuente se incluye.</td></tr>
           <tr><td><span class="badge">Excluida</span></td><td>No se incluye. Tiene que tener una justificación.</td></tr>
+          <tr><td><span class="badge">ISO 3*</span></td><td>Categoría ISO 14064-1 elegida a mano (distinta de la sugerida), con su justificación.</td></tr>
+          <tr><td><span class="badge err">hotspot</span></td><td>Fuente del grupo que explica el 80% de las emisiones.</td></tr>
+          <tr><td><span class="badge ok">quick win</span></td><td>Acción de esfuerzo bajo y plazo corto.</td></tr>
           <tr><td><span class="badge warn">PARCIAL</span></td><td>El total todavía no incluye todas las fuentes.</td></tr>
           <tr><td><span class="badge">Borrador</span> / <span class="badge ok">Emitida</span></td><td>Estado de la huella: en preparación, o con versión final entregada.</td></tr>
         </tbody></table>
@@ -2194,6 +2235,9 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
           <dt>Aguas arriba / aguas abajo</dt><dd>Etapas previas o necesarias para operar (compras, fletes de insumos) / etapas posteriores ligadas a lo que se vende (distribución, uso, fin de vida).</dd>
           <dt>Categorías ISO 14064-1</dt><dd>Otra forma de ordenar las mismas emisiones: 1 directas, 2 energía importada, 3 transporte, 4 productos que usa la organización, 5 uso de sus productos, 6 otras. La “categoría 3 ISO” (transporte) no es la “categoría 3 del Alcance 3” (combustibles y energía).</dd>
           <dt>Límite organizacional</dt><dd>Qué operaciones e instalaciones entran en el inventario, según el enfoque de control o de participación.</dd>
+          <dt>Hotspot</dt><dd>Punto crítico: fuente que forma parte del grupo que explica el 80% de las emisiones.</dd>
+          <dt>Quick win</dt><dd>Medida de reducción de bajo esfuerzo y costo, aplicable en el corto plazo.</dd>
+          <dt>Memoria de cálculo</dt><dd>Anexo del informe con cada cálculo (dato × factor = resultado) y su respaldo.</dd>
           <dt>Trazabilidad</dt><dd>Poder reconstruir cada dato: de dónde salió, qué factor se usó y qué decisiones se tomaron.</dd>
           <dt>Biblioteca del cliente</dt><dd>Los factores propios de ese cliente, por ejemplo los que te pasan en el curso o los oficiales del país.</dd>
           <dt>Climatiq</dt><dd>Base de datos internacional de factores oficiales (DEFRA, EPA, IPCC…).</dd>
@@ -2202,15 +2246,28 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
         </dl>
       </div>
 
-      <div class="card" id="h-problemas"><h2>Problemas frecuentes</h2>
-        ${faq('No me llega el email de confirmación', 'Revisá spam. Supabase gratis envía pocos emails por hora: esperá unos minutos y volvé a intentar.')}
+      <div class="card" id="h-problemas"><h2>Preguntas frecuentes</h2>
+        <h3>Cuenta y datos</h3>
+        ${faq('No me llega el email de confirmación', 'Revisá spam. Llega desde <em>Supabase Auth</em>, en inglés (“Confirm your email address”). El servicio gratuito envía pocos emails por hora: esperá unos minutos y volvé a intentar.')}
         ${faq('“No cargaste tu API key de Climatiq”', 'Andá a Mi cuenta, pegá la key, tocá Guardar key y después Probar conexión.')}
+        ${faq('¿Cómo cambio los datos de la portada y el membrete (empresa, matrícula, RCA, certificaciones)?', 'En Mi cuenta → Datos del emisor de los informes. Los informes nuevos toman los cambios; las versiones ya emitidas conservan los datos que tenían al emitirse.')}
+        ${faq('¿Cómo elimino un cliente?', 'Abrí el cliente → pestaña <strong>Datos del cliente</strong> → botón rojo <strong>Eliminar cliente</strong> y escribí el nombre exacto para confirmar. Se borran también sus huellas y su biblioteca. No se puede deshacer, pero queda registrado en el historial.')}
+        ${faq('¿Dónde veo quién cambió qué?', 'En el cliente, pestaña Historial: queda registrado cada factor creado o modificado, cada cálculo, cada importación y cada informe emitido.')}
+        <h3>Carga de datos</h3>
+        ${faq('Tengo el dato en m³ pero el factor de Climatiq me pide un gasto en USD', 'Elegiste un factor <strong>por gasto</strong> (tipo de unidad <em>Money</em>). Tocá <strong>Cambiar</strong>, buscá “natural gas”, borrá la región, filtrá Tipo de unidad = <strong>Volume</strong> y elegí un factor de combustión. O usá un factor de la biblioteca del cliente en kgCO₂e/m³.')}
         ${faq('Una fuente dice “Unidades incoherentes”', 'La unidad del dato no se puede convertir a la del factor; por ejemplo, el dato está en vehículo·km y el factor es por t·km. Cambiá la unidad o elegí otro factor.')}
         ${faq('No encuentro un factor en Climatiq', 'Buscá en inglés (natural gas, diesel, electricity). Si no aparece para Argentina, borrá la región y volvé a buscar, o cargá el factor en la biblioteca del cliente.')}
         ${faq('No aparece una categoría al agregar una fuente', 'En la huella organizacional, solo aparecen las categorías marcadas como “Incluida” en el paso Límites de informe.')}
-        ${faq('No se habilita “Emitir informe”', 'En el paso Informe aparece la lista de lo que falta. Resolvelo y el botón se habilita.')}
+        ${faq('Aparece “La falta de datos no justifica, por sí sola, excluir una fuente…”', 'La exclusión se justificó solo por falta de datos. Completá el campo <strong>Plan de mejora</strong> (qué dato se va a pedir y a quién) o estimá la fuente.')}
         ${faq('Pegué el Excel y una fila dice “Unidad no reconocida”', 'Revisá cómo está escrita la unidad en el Excel (por ejemplo, kgCO₂e/m³, kgCO₂e/t·km). Corregila en el Excel y volvé a pegar, o cargá ese factor a mano.')}
-        ${faq('¿Dónde veo quién cambió qué?', 'En el cliente, pestaña Historial: queda registrado cada factor creado o modificado, cada cálculo y cada informe emitido.')}
+        ${faq('Importé un Excel: ¿qué tengo que revisar?', 'Los avisos de la vista previa, las justificaciones genéricas de las categorías sin datos (Límites de informe), el responsable del estudio (paso 1) y los % de reducción del plan de acción.')}
+        <h3>Informe</h3>
+        ${faq('¿Qué diferencia hay entre Descargar Word, Emitir informe e Imprimir?', '<strong>Descargar Word</strong>: borrador de trabajo, no guarda nada. <strong>Emitir informe</strong>: cierra una versión final inmutable (v1, v2…), con su descripción, y descarga el Word. <strong>Imprimir / PDF</strong>: impresión rápida desde el navegador.')}
+        ${faq('No se habilita “Emitir informe”', 'En el paso Informe aparece la lista de lo que falta (completitud, errores, límites sin evaluar u objetivo). Resolvelo y el botón se habilita.')}
+        ${faq('¿Dónde veo las versiones anteriores?', 'En la huella → paso <strong>Informe</strong> → cuadro <strong>Versiones emitidas</strong>. Cada versión tiene su botón Descargar Word y se descarga exactamente como se emitió.')}
+        ${faq('Edité una huella emitida', 'Vuelve a estado borrador. La versión emitida sigue guardada sin cambios; para entregar la corrección, emití la versión siguiente.')}
+        ${faq('El índice del Word aparece vacío', 'Al abrir el archivo, Word pregunta si actualiza los campos: respondé <strong>Sí</strong>. Si no lo preguntó, hacé clic derecho sobre el índice → <strong>Actualizar campos</strong> → Actualizar toda la tabla.')}
+        ${faq('Quiero cambiar la introducción o las conclusiones del informe', 'En el paso Informe, sección <strong>Textos del informe</strong>, escribí tu texto (separá los párrafos con una línea en blanco). Si lo dejás vacío, se usa el texto automático.')}
       </div>`;
   }
 
