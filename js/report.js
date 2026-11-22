@@ -86,6 +86,156 @@ window.Report = (function () {
   }
 
   // ------------------------------------------------------------
+  // Secciones narrativas y de análisis (comunes a los tres tipos)
+  // ------------------------------------------------------------
+  const Ins = () => window.Insights;
+  const joinNames = (arr) => (arr.length <= 1 ? (arr[0] || '') : `${arr.slice(0, -1).join(', ')} y ${arr[arr.length - 1]}`);
+  const EFFORT = { bajo: 'Bajo', medio: 'Medio', alto: 'Alto' };
+  const TERM = { corto: 'Corto', mediano: 'Mediano', largo: 'Largo' };
+  const paragraphs = (b, text) => String(text || '').split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean).forEach((x) => b.para(x));
+  const lower1 = (s) => { const x = String(s || ''); return x.charAt(0).toLowerCase() + x.slice(1); };
+  const rowLabel = (p, r) => (r.cat && p.type === 'organizacion' ? `${r.scope === 3 ? '3.' + r.cat.cat : 'A' + r.scope} ${r.cat.name}` : groupName(p, r.s.groupId));
+  const plannedActions = (ctx) => (ctx.project.actions || []).filter((a) => a.include !== false && String(a.title || '').trim());
+  const quickWinsOf = (ctx) => {
+    const acts = plannedActions(ctx);
+    if (acts.length) return { from: 'plan', list: acts.filter((a) => Ins().isQuick(a)) };
+    return { from: 'sugeridas', list: Ins().suggestions(ctx.t).filter((s) => s.quick).slice(0, 8).map((s) => ({ title: s.title, sourceId: s.sourceId, reductionPct: s.red, effort: s.effort, term: s.term, quick: true })) };
+  };
+  const srcName = (p, id) => { const s = p.sources.find((x) => x.id === id); return s ? s.description : '—'; };
+
+  function execSummary(b, ctx) {
+    const { project: p, client: c, t } = ctx;
+    const hs = Ins().hotspots(t);
+    const acts = plannedActions(ctx);
+    const plan = Ins().planTotals(t, acts);
+    const qw = quickWinsOf(ctx).list.length;
+    b.h2('Resumen ejecutivo');
+    if (p.type === 'organizacion') {
+      b.para(`Durante ${p.period.year}, ${c.name} emitió ${fmtT(t.total)} tCO₂e${t.isPartial ? ' (resultado parcial)' : ''} dentro de los límites definidos para este inventario. El Alcance 1 representa el ${fmtN(pct(t.s1, t.total), 1)}% del total, el Alcance 2 el ${fmtN(pct(t.s2, t.total), 1)}% y el Alcance 3 el ${fmtN(pct(t.s3, t.total), 1)}%.`);
+    } else if (p.type === 'evento') {
+      b.para(`${d(p.event.name)} generó ${fmtK(t.total)} kgCO₂e (${fmtT(t.total, 3)} tCO₂e)${t.isPartial ? ', resultado parcial' : ''}${t.perAttendee != null ? `, equivalentes a ${fmtK(t.perAttendee, 2)} kgCO₂e por asistente (${fmtN(p.event.attendees, 0)} asistentes)` : ''}.`);
+    } else {
+      b.para(`La huella de carbono de ${lower1(d(p.product.declaredUnit))} es de ${t.perUnit != null ? fmtK(t.perUnit, 4) : '—'} kgCO₂e${t.isPartial ? ' (resultado parcial)' : ''}, con un límite ${lower1(S.PRODUCT_BOUNDARIES[p.product.boundary] || '')}. El lote estudiado (${fmtN(p.product.lotSize, 0)} unidades) suma ${fmtK(t.total)} kgCO₂e.`);
+    }
+    if (hs.hot.length) b.para(`${hs.hot.length === 1 ? 'Una fuente concentra' : `${hs.hot.length} de las ${hs.count} fuentes concentran`} el ${fmtN(hs.hotShare, 0)}% de las emisiones (puntos críticos o hotspots): ${joinNames(hs.hot.slice(0, 5).map((h) => lower1(h.row.s.description)))}.`);
+    if (acts.length) b.para(`El plan de acción propone ${acts.length} medida${acts.length === 1 ? '' : 's'}${qw ? `, ${qw} de ellas de implementación rápida (quick wins)` : ''}, con un potencial de reducción estimado de ${fmtK(plan.kg)} kgCO₂e (${fmtN(plan.pct, 1)}% del total).`);
+    else if (qw) b.para(`Se identificaron ${qw} oportunidades de reducción de bajo esfuerzo (quick wins), detalladas en este informe.`);
+    const exS3 = p.type === 'organizacion' ? S.CATEGORIES.filter((cat) => cat.scope === 3 && p.boundaries.categories[cat.id].status === 'excluded').length : 0;
+    const exSrc = p.sources.filter((s) => s.include === 'no').length;
+    if (exS3 || exSrc) b.para(`El estudio no es exhaustivo: ${[exS3 ? `${exS3} categorías del Alcance 3` : '', exSrc ? `${exSrc} fuente${exSrc === 1 ? '' : 's'} identificada${exSrc === 1 ? '' : 's'}` : ''].filter(Boolean).join(' y ')} quedaron fuera del cálculo, con su justificación y un plan para incorporarlas.`);
+  }
+
+  const NORMS_TEXT = {
+    organizacion: 'El inventario se elaboró siguiendo el GHG Protocol Corporate Standard y la norma ISO 14064-1:2018. Ambos marcos ordenan las emisiones según su origen —directas (Alcance 1 / categoría 1), indirectas por energía importada (Alcance 2 / categoría 2) y otras indirectas de la cadena de valor (Alcance 3 / categorías 3 a 6)— y exigen aplicar los principios de pertinencia, integridad, coherencia, transparencia y exactitud.',
+    evento: 'La cuantificación de gases de efecto invernadero sigue el GHG Protocol; la gestión sostenible del evento se evalúa con el enfoque de ISO 20121:2024, que no genera emisiones por sí misma. El resultado se expresa por evento y por asistente, y no se suma al inventario corporativo ni a la huella de productos.',
+    producto: 'El estudio sigue ISO 14067:2018 y el GHG Protocol Product Life Cycle Standard, con el enfoque de ciclo de vida de ISO 14040/14044. El resultado corresponde a la unidad declarada y al límite del sistema definidos, y no es comparable con otros productos sin reglas de categoría de producto (PCR) comunes.',
+  };
+  function intro(b, ctx) {
+    const { project: p, client: c } = ctx;
+    b.h2('Introducción y contexto');
+    if (String(p.report && p.report.intro || '').trim()) { paragraphs(b, p.report.intro); }
+    else {
+      const what = { organizacion: `el inventario de gases de efecto invernadero (GEI) correspondiente a ${p.period.year}`, evento: `la medición de la huella de carbono de ${d(p.event && p.event.name)}`, producto: `la huella de carbono de ${lower1(d(p.product && p.product.name))}` }[p.type];
+      b.para(`${c.name}${c.sector ? `, organización del sector ${lower1(c.sector)},` : ''} encomendó ${what}. ${p.purpose.objective ? `El objetivo del estudio es: ${lower1(p.purpose.objective)}` : ''}`);
+      b.para(`${p.purpose.users ? `Usuarios previstos: ${lower1(p.purpose.users)} ` : ''}${p.purpose.verification === 'limited' || p.purpose.verification === 'reasonable' ? `El estudio será sometido a ${verifTxt(p.purpose.verification).toLowerCase()} (ISO 14064-3).` : 'El estudio no fue verificado por un tercero independiente; para una comunicación pública se recomienda su verificación (ISO 14064-3).'}`);
+    }
+    b.para(NORMS_TEXT[p.type]);
+    if (String(p.purpose.scopeNotes || '').trim()) b.para({ text: 'Alcance declarado: ', b: true }, p.purpose.scopeNotes);
+  }
+
+  function hotspotsSection(b, ctx) {
+    const { project: p, t } = ctx;
+    const hs = Ins().hotspots(t);
+    b.h2('Puntos críticos (hotspots)');
+    if (!hs.list.length) { b.para('Sin fuentes calculadas.'); return; }
+    b.para(`Siguiendo el principio de Pareto, se consideran puntos críticos las fuentes que, ordenadas de mayor a menor, explican el 80% de las emisiones. En este estudio, ${hs.hot.length} de ${hs.count} fuentes concentran el ${fmtN(hs.hotShare, 0)}% del total: son las que deben priorizarse tanto para reducir emisiones como para mejorar la calidad de los datos.`);
+    b.table(['#', 'Fuente', p.type === 'organizacion' ? 'Categoría' : S.FOOTPRINT_TYPES[p.type].groupName, 'kgCO₂e', '%', '% acumulado'],
+      hs.list.map((h, i) => [String(i + 1), `${h.row.s.description}${h.row.derived ? ' (aguas arriba)' : ''}${h.hotspot ? '\nHOTSPOT' : ''}`, rowLabel(p, h.row), fmtK(h.kg), fmtN(h.share, 1), fmtN(h.cumShare, 1)]),
+      { num: [0, 3, 4, 5], widths: [0.5, 3.4, 2.8, 1.5, 0.9, 1.2] });
+  }
+
+  function actionsSection(b, ctx) {
+    const { project: p, t } = ctx;
+    const qw = quickWinsOf(ctx);
+    b.h2('Oportunidades de reducción: quick wins');
+    b.para('Los quick wins son medidas de bajo esfuerzo y costo, aplicables en el corto plazo sobre fuentes con peso relevante en la huella. Permiten mostrar resultados rápidos mientras se preparan las acciones estructurales.');
+    if (qw.list.length) b.table(['Acción', 'Fuente', 'Reducción estimada', 'Plazo'], qw.list.map((a) => [a.title, srcName(p, a.sourceId), `${fmtN(a.reductionPct, 0)}% · ${fmtK(Ins().actionKg(t, a))} kgCO₂e`, TERM[a.term] || d(a.term)]), { widths: [4.5, 2.5, 2, 1] });
+    else b.para('No se identificaron quick wins con los datos disponibles.');
+    if (qw.from === 'sugeridas' && qw.list.length) b.note('Medidas sugeridas automáticamente a partir de las fuentes de mayor peso; deben validarse con el cliente.');
+
+    const acts = plannedActions(ctx);
+    b.h2('Plan de acción');
+    if (acts.length) {
+      const tot = Ins().planTotals(t, acts);
+      b.table(['Acción', 'Fuente', 'Reducción', 'Esfuerzo', 'Plazo', 'Responsable'],
+        [...acts.map((a) => [`${a.title}${Ins().isQuick(a) ? '\nQUICK WIN' : ''}${a.description ? '\n' + a.description : ''}`, srcName(p, a.sourceId), `${fmtN(a.reductionPct, 0)}%\n${fmtK(Ins().actionKg(t, a))} kgCO₂e`, EFFORT[a.effort] || d(a.effort), TERM[a.term] || d(a.term), d(a.responsible)]),
+          ['Potencial total de reducción', '', `${fmtK(tot.kg)} kgCO₂e\n${fmtN(tot.pct, 1)}% del total`, '', '', '']],
+        { total: acts.length, widths: [3.6, 2, 1.6, 0.9, 0.9, 1.4] });
+      b.note('Las reducciones son estimaciones orientativas, basadas en rangos típicos de cada medida; deben validarse con datos del cliente antes de fijar metas.');
+    } else b.para('Todavía no se definió un plan de acción para este estudio.');
+
+    // Mejora de la calidad de los datos
+    const items = [];
+    p.sources.filter((s) => s.include === 'yes' && ['estimated', 'spend'].includes(s.quality && s.quality.method)).forEach((s) => items.push([s.description, 'Dato estimado', 'Reemplazar la estimación por registros medidos (medidores, facturas, partes de mantenimiento).']));
+    p.sources.filter((s) => s.include === 'no').forEach((s) => items.push([s.description, 'Fuente excluida', d(s.improvement || s.justification)]));
+    if (p.type === 'organizacion') S.CATEGORIES.filter((cat) => p.boundaries.categories[cat.id].status === 'excluded' && p.boundaries.categories[cat.id].improvement).forEach((cat) => items.push([`${cat.scope === 3 ? '3.' + cat.cat : 'A' + cat.scope} ${cat.name}`, 'Categoría excluida', p.boundaries.categories[cat.id].improvement]));
+    b.h3('Plan de mejora de los datos');
+    if (items.length) b.table(['Fuente o categoría', 'Situación', 'Acción de mejora'], items, { widths: [3.2, 1.6, 5.2] });
+    else b.para('Todos los datos incluidos son medidos o calculados y no hay exclusiones pendientes de incorporar.');
+  }
+
+  function conclusions(b, ctx) {
+    const { project: p, t } = ctx;
+    b.h2('Conclusiones y recomendaciones');
+    if (String(p.report && p.report.conclusions || '').trim()) { paragraphs(b, p.report.conclusions); return; }
+    const hs = Ins().hotspots(t);
+    const acts = plannedActions(ctx);
+    const plan = Ins().planTotals(t, acts);
+    const top = hs.list[0];
+    if (top) b.para(`La fuente de mayor peso es ${lower1(top.row.s.description)} (${fmtN(top.share, 1)}% del total). La gestión de la huella debe comenzar por los puntos críticos identificados, que explican el ${fmtN(hs.hotShare, 0)}% de las emisiones.`);
+    if (acts.length) b.para(`La implementación del plan de acción permitiría reducir del orden de ${fmtK(plan.kg)} kgCO₂e (${fmtN(plan.pct, 1)}%). Se recomienda comenzar por los quick wins y asignar responsables y plazos a cada medida.`);
+    b.para('Como próximos pasos se recomienda: (1) mejorar la calidad de los datos de las fuentes estimadas y de mayor peso; (2) incorporar en el próximo período las fuentes y categorías excluidas; (3) repetir la medición con la misma metodología para seguir la evolución y fijar metas de reducción; y (4) si los resultados se comunicarán públicamente, someter el estudio a verificación independiente.');
+  }
+
+  function calcMemory(b, ctx) {
+    const { project: p, t, lib } = ctx;
+    b.h2('Anexo A — Memoria de cálculo');
+    b.para('Detalle de cada cálculo: dato de actividad × factor de emisión = emisiones. Permite reconstruir y verificar cada resultado (trazabilidad).');
+    const rows = t.rows.map((r) => {
+      const s = r.s;
+      const share = r.share !== undefined && r.share < 1 ? ` × ${fmtN(r.share * 100, 1)}% consolidado` : '';
+      let dato = '', factor = '', calc = '';
+      if (r.derived) {
+        dato = `${fmtN(s.elec.energy, 2)} ${s.elec.unit}`; factor = 'Extracción de combustibles y pérdidas de T&D\nClimatiq Energy API'; calc = `Emisiones aguas arriba de la electricidad${share}`;
+      } else if (s.method === 'library') {
+        const f = window.Calc.libFactor(lib, s.libraryFactorId);
+        dato = `${fmtN(s.quantity, 4)} ${Un.label(s.unit)}`;
+        if (f) {
+          factor = `${f.code} = ${fmtN(f.value, 6)} kgCO₂e/${Un.label(f.activity_unit)}\n${d(f.source)}`;
+          const conv = s.unit !== f.activity_unit ? `${fmtN(s.quantity, 4)} ${Un.label(s.unit)} = ${fmtN(Un.convert(num(s.quantity), s.unit, f.activity_unit), 6)} ${Un.label(f.activity_unit)}; ` : '';
+          calc = `${conv}${fmtN(Un.convert(num(s.quantity), s.unit, f.activity_unit), 6)} × ${fmtN(f.value, 6)}${share} = ${fmtK(r.kg)}`;
+        }
+      } else if (s.method === 'climatiq' && s.factor) {
+        const spec = S.UNIT_TYPES[s.factor.unit_type] || [];
+        dato = spec.map((q) => `${fmtN(s.params[q.key], 4)} ${s.params[q.key + '_unit'] || ''}`.trim()).join(' × ');
+        factor = `${s.factor.name}\n${s.factor.source}${s.factor.year ? ' ' + s.factor.year : ''} · ${s.factor.activity_id}`;
+        calc = `Cálculo de Climatiq (PCG ${String(s.result && s.result.gwp || '').toUpperCase()})${share} = ${fmtK(r.kg)}`;
+      } else if (s.method === 'electricity') {
+        dato = `${fmtN(s.elec.energy, 2)} ${s.elec.unit}`; factor = `Factor de red (${p.settings.scope2Totals === 'market' ? 'mercado' : 'ubicación'})\nClimatiq Energy API`; calc = `Consumo × factor de red${share} = ${fmtK(r.kg)}`;
+      }
+      const ev = [s.evidence ? `Evidencia: ${s.evidence}` : '', s.custodian ? `Responsable: ${s.custodian}` : ''].filter(Boolean).join(' · ');
+      return [`${s.description}${r.derived ? ' (aguas arriba)' : ''}\n${rowLabel(p, r)}`, `${dato}${ev ? '\n' + ev : ''}`, factor, calc, fmtK(r.kg)];
+    });
+    rows.push(['Total', '', '', '', fmtK(t.total)]);
+    b.table(['Fuente', 'Dato de actividad', 'Factor de emisión', 'Cálculo', 'kgCO₂e'], rows, { num: [4], total: rows.length - 1, widths: [2.4, 2.2, 2.4, 2.4, 1.2] });
+    const notes = p.sources.filter((s) => s.include === 'yes' && (s.assumptions || s.notes));
+    if (notes.length) {
+      b.h3('Supuestos y observaciones por fuente');
+      b.table(['Fuente', 'Calidad / supuestos', 'Observaciones'], notes.map((s) => [s.description, d(s.assumptions), d(s.notes)]), { widths: [2.5, 4, 3.5] });
+    }
+  }
+
+  // ------------------------------------------------------------
   function orgModel(ctx) {
     const { project: p, client: c, t } = ctx;
     const b = builder();
@@ -94,13 +244,15 @@ window.Report = (function () {
     const catLabel = (cat) => `${cat.scope === 3 ? '3.' + cat.cat : 'A' + cat.scope} ${cat.name}`;
     header(b, ctx, `${d(c.name)} — Inventario de GEI ${p.period.year}`);
 
-    b.h2('Resumen');
+    execSummary(b, ctx);
+    b.h3('Indicadores clave');
     b.table(['Indicador', 'Valor'], [
       [`Emisiones totales (Alcance 2 por ${s2name})${t.isPartial ? ' — PARCIAL' : ''}`, fmtT(t.total) + ' tCO₂e'],
       ['Alcance 1', fmtT(t.s1) + ' tCO₂e'], ['Alcance 2 — ubicación / mercado', `${fmtT(t.s2loc)} / ${fmtT(t.s2mkt)} tCO₂e`], ['Alcance 3', fmtT(t.s3) + ' tCO₂e'],
       ['Completitud', fmtN(t.completeness * 100, 0) + '%'], ['Incertidumbre combinada', '±' + fmtN(t.uncertainty, 1) + '%'],
     ], { num: [1] });
 
+    intro(b, ctx);
     b.h2('Propósito y usuarios');
     b.kv([['Objetivo', d(p.purpose.objective)], ['Usuarios previstos', d(p.purpose.users)], ['Verificación', verifTxt(p.purpose.verification) + (p.purpose.verifier ? ' — ' + p.purpose.verifier : '')],
       ['Período', `${p.period.start} a ${p.period.end}`]]);
@@ -136,9 +288,11 @@ window.Report = (function () {
     b.h3('Detalle por fuente');
     sourcesTable(b, ctx, { cat: true });
 
+    hotspotsSection(b, ctx);
+    actionsSection(b, ctx);
     b.h2('Metodología y factores de emisión');
     b.para('Emisiones = dato de actividad × factor de emisión. Cuando la unidad del dato difiere de la del factor dentro de la misma magnitud, se convierte antes de multiplicar. El Alcance 2 se reporta por los métodos de ubicación y de mercado (GHG Protocol Scope 2 Guidance).');
-    factorsTable(b, ctx);
+    b.note('Los factores de emisión utilizados se detallan en el Anexo B y cada cálculo en el Anexo A (memoria de cálculo).');
     b.h2('Exclusiones');
     const exCats = S.CATEGORIES.filter((cat) => p.boundaries.categories[cat.id].status === 'excluded');
     if (exCats.length) b.table(['Categoría excluida', 'Justificación', 'Plan de mejora'], exCats.map((cat) => [catLabel(cat), d(p.boundaries.categories[cat.id].justification), d(p.boundaries.categories[cat.id].improvement)]), { widths: [3.2, 4, 2.8] });
@@ -146,7 +300,11 @@ window.Report = (function () {
     exclusions(b, ctx);
     b.h2('Calidad e incertidumbre');
     quality(b, ctx, S.PRINCIPLES);
+    conclusions(b, ctx);
     closing(b, ctx);
+    calcMemory(b, ctx);
+    b.h2('Anexo B — Factores de emisión utilizados');
+    factorsTable(b, ctx);
     return b.B;
   }
 
@@ -155,12 +313,14 @@ window.Report = (function () {
     const e = p.event;
     const b = builder();
     header(b, ctx, `Huella de carbono del evento: ${d(e.name)}`);
-    b.h2('Resumen');
+    execSummary(b, ctx);
+    b.h3('Indicadores clave');
     b.table(['Indicador', 'Valor'], [
       [`Huella del evento${t.isPartial ? ' — PARCIAL' : ''}`, `${fmtK(t.total)} kgCO₂e (${fmtT(t.total, 3)} tCO₂e)`],
       ['Asistentes', fmtN(e.attendees, 0)], ['Indicador por asistente', t.perAttendee != null ? fmtK(t.perAttendee, 3) + ' kgCO₂e/asistente' : '—'],
       ['Completitud', fmtN(t.completeness * 100, 0) + '%'], ['Incertidumbre combinada', '±' + fmtN(t.uncertainty, 1) + '%'],
     ], { num: [1] });
+    intro(b, ctx);
     b.h2('Objetivo y límites del estudio');
     b.kv([['Objetivo', d(p.purpose.objective)], ['Usuarios previstos', d(p.purpose.users)], ['Lugar', d([e.venue, e.city].filter(Boolean).join(', '))],
       ['Fechas', `${d(e.startDate)} a ${d(e.endDate)}`], ['Límite temporal', d(e.temporalLimit)], ['Límite espacial', d(e.spatialLimit)], ['Exclusiones del límite', d(e.exclusions)]]);
@@ -178,9 +338,11 @@ window.Report = (function () {
         return [d(sc.name), d(sc.description), fmtK(r.total), `${fmtK(r.reduction)} kg (${fmtN(r.reductionPct, 1)}%)`];
       }), { num: [2, 3], widths: [2.5, 4.5, 1.5, 2] });
     }
+    hotspotsSection(b, ctx);
+    actionsSection(b, ctx);
     b.h2('Metodología y factores de emisión');
     b.para('Emisiones = dato de actividad × factor de emisión. Los traslados en auto se expresan en vehículo·km y los de ómnibus en pasajero·km, con factores en la misma unidad. La huella del evento no se suma a la huella organizacional ni a la de producto.');
-    factorsTable(b, ctx);
+    b.note('Los factores de emisión utilizados se detallan en el Anexo B y cada cálculo en el Anexo A (memoria de cálculo).');
     b.h2('Exclusiones');
     exclusions(b, ctx);
     if ((p.iso20121 || []).length) {
@@ -190,7 +352,11 @@ window.Report = (function () {
     }
     b.h2('Calidad e incertidumbre');
     quality(b, ctx, S.PRINCIPLES);
+    conclusions(b, ctx);
     closing(b, ctx);
+    calcMemory(b, ctx);
+    b.h2('Anexo B — Factores de emisión utilizados');
+    factorsTable(b, ctx);
     return b.B;
   }
 
@@ -199,12 +365,14 @@ window.Report = (function () {
     const pr = p.product;
     const b = builder();
     header(b, ctx, `Huella de carbono de producto: ${d(pr.name)}`);
-    b.h2('Resumen');
+    execSummary(b, ctx);
+    b.h3('Indicadores clave');
     b.table(['Indicador', 'Valor'], [
       [`Huella por unidad declarada${t.isPartial ? ' — PARCIAL' : ''}`, t.perUnit != null ? `${fmtK(t.perUnit, 4)} kgCO₂e / ${d(pr.declaredUnit)}` : '—'],
       [`Huella del lote estudiado (${fmtN(pr.lotSize, 0)} unidades)`, `${fmtK(t.total)} kgCO₂e`],
       ['Límite del sistema', d(S.PRODUCT_BOUNDARIES[pr.boundary])], ['Completitud', fmtN(t.completeness * 100, 0) + '%'], ['Incertidumbre combinada', '±' + fmtN(t.uncertainty, 1) + '%'],
     ], { num: [1] });
+    intro(b, ctx);
     b.h2('Objetivo y alcance del estudio');
     b.kv([['Objetivo', d(p.purpose.objective)], ['Usuarios previstos', d(p.purpose.users)], ['Unidad declarada / funcional', d(pr.declaredUnit)],
       ['Tamaño del lote', fmtN(pr.lotSize, 0) + ' unidades'], ['Límite del sistema', d(S.PRODUCT_BOUNDARIES[pr.boundary])], ['Regla de asignación', d(pr.allocationRule)], ['Exclusiones del límite', d(pr.exclusions)]]);
@@ -224,14 +392,20 @@ window.Report = (function () {
       }), { num: [1, 2, 3, 4], widths: [3.5, 1.3, 1.6, 1.8, 1.3] });
       b.note('Cada variación afecta solo a la fuente indicada; el resto de los factores no se modifica.');
     }
+    hotspotsSection(b, ctx);
+    actionsSection(b, ctx);
     b.h2('Metodología y factores de emisión');
     b.para('Emisiones = dato de actividad asignado al lote × factor de emisión. Los factores de materias primas incluyen su producción aguas arriba; los factores de recortes representan solo su gestión, sin créditos por reciclaje. Los recortes ya contenidos en la materia prima no se vuelven a sumar.');
-    factorsTable(b, ctx);
+    b.note('Los factores de emisión utilizados se detallan en el Anexo B y cada cálculo en el Anexo A (memoria de cálculo).');
     b.h2('Exclusiones');
     exclusions(b, ctx);
     b.h2('Calidad e incertidumbre');
     quality(b, ctx, S.PRODUCT_PRINCIPLES);
+    conclusions(b, ctx);
     closing(b, ctx);
+    calcMemory(b, ctx);
+    b.h2('Anexo B — Factores de emisión utilizados');
+    factorsTable(b, ctx);
     return b.B;
   }
 
@@ -290,7 +464,7 @@ window.Report = (function () {
     const none = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
     const paras = (text, o = {}) => String(text ?? '').split('\n').map((line, i) => new Paragraph({
       alignment: o.right ? AlignmentType.RIGHT : AlignmentType.LEFT, spacing: { before: 40, after: 40 },
-      children: [new TextRun({ text: line, bold: !!o.bold, size: i > 0 ? 15 : 18, color: o.color || (i > 0 ? MUTED : undefined), font: i > 0 ? 'Consolas' : undefined })],
+      children: [new TextRun({ text: line, bold: !!o.bold || (i > 0 && /^(HOTSPOT|QUICK WIN)$/.test(line)), size: i > 0 ? 16 : 18, color: o.color || (i > 0 ? (/^HOTSPOT$/.test(line) ? 'B3261E' : /^QUICK WIN$/.test(line) ? '1F7A5A' : MUTED) : undefined) })],
     }));
     const widths = (b) => { const w = b.widths || b.head.map(() => 1); const s = w.reduce((a, x) => a + x, 0); return w.map((x) => Math.round((x / s) * CW)); };
     const table = (b) => {

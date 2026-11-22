@@ -369,3 +369,9 @@ div.validation.ok { color: var(--accent-strong); font-size: .84rem; margin-top: 
   .glossary dd { margin-bottom: 8px; }
   .help-index { top: 56px; }
 }
+
+/* Hotspots y plan de mejora */
+tr.hot td { background: color-mix(in srgb, var(--danger) 7%, transparent); }
+.bar-fill.hot { background: var(--danger); }
+table.plan td { vertical-align: top; }
+table.plan .badge { margin-top: 4px; }

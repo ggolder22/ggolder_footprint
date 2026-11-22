@@ -72,6 +72,7 @@
       purpose: { objective: '', users: '', intendedUse: '', verification: 'none', verifier: '', responsible: '', responsibleRole: '', principles: {} },
       period: { year: y, start: `${y}-01-01`, end: `${y}-12-31` },
       groups: [], sources: [], settings: { scope2Totals: 'location', defaultMethod: 'library' },
+      actions: [], report: { intro: '', conclusions: '' },
     };
     if (type === 'organizacion') {
       Object.assign(p, {
@@ -256,15 +257,15 @@
   const STEP_DEFS = {
     organizacion: [
       ['datos', 'Objetivo y responsables'], ['limites-org', 'Límites organizacionales'], ['limites-informe', 'Límites de informe'], ['periodo', 'Período y año base'],
-      ['fuentes', 'Fuentes y datos'], ['resultados', 'Resultados'], ['calidad', 'Calidad y validación'], ['informe', 'Informe'],
+      ['fuentes', 'Fuentes y datos'], ['resultados', 'Resultados'], ['mejora', 'Hotspots y plan de mejora'], ['calidad', 'Calidad y validación'], ['informe', 'Informe'],
     ],
     evento: [
       ['datos', 'Evento y límites'], ['grupos', 'Componentes'], ['fuentes', 'Fuentes y datos'], ['resultados', 'Resultados'],
-      ['escenarios', 'Escenarios de reducción'], ['gestion', 'Gestión ISO 20121'], ['calidad', 'Calidad y validación'], ['informe', 'Informe'],
+      ['escenarios', 'Escenarios de reducción'], ['mejora', 'Hotspots y plan de mejora'], ['gestion', 'Gestión ISO 20121'], ['calidad', 'Calidad y validación'], ['informe', 'Informe'],
     ],
     producto: [
       ['datos', 'Producto y límites'], ['grupos', 'Etapas del ciclo de vida'], ['fuentes', 'Fuentes y datos'], ['resultados', 'Resultados'],
-      ['sensibilidad', 'Sensibilidad'], ['calidad', 'Calidad y validación'], ['informe', 'Informe'],
+      ['sensibilidad', 'Sensibilidad'], ['mejora', 'Hotspots y plan de mejora'], ['calidad', 'Calidad y validación'], ['informe', 'Informe'],
     ],
   };
   const principlesFor = () => (project.type === 'producto' ? S.PRODUCT_PRINCIPLES : S.PRINCIPLES);
@@ -284,6 +285,7 @@
       case 'escenarios': return (p.scenarios || []).length > 0;
       case 'gestion': return (p.iso20121 || []).length > 0 && p.iso20121.every((a) => a.status);
       case 'sensibilidad': return (p.sensitivity || []).length > 0;
+      case 'mejora': return (p.actions || []).length > 0;
       case 'calidad': return principlesFor().every((x) => p.purpose.principles[x.id]);
       case 'informe': return state.fp.status === 'emitido';
       default: return false;
@@ -448,7 +450,7 @@
     const list = (state.clients || []).filter((c) => !ui.clientFilter || (c.name + ' ' + (c.cuit || '')).toLowerCase().includes(ui.clientFilter.toLowerCase()));
     const noKey = state.keyStatus && !state.keyStatus.has_key;
     return pageHead('Panel', 'Clientes', 'Cada cliente tiene su biblioteca de factores, sus huellas (organizacional, de evento y de producto) y su historial de cambios.',
-      '<div class="row"><a class="btn ghost" href="#/ayuda">¿Primera vez? Ver instrucciones</a><button class="btn" data-action="new-client">+ Nuevo cliente</button></div>') + `
+      '<div class="row"><a class="btn ghost" href="#/ayuda">¿Primera vez? Ver instrucciones</a><button class="btn ghost" data-action="import-open">Importar desde Excel</button><button class="btn" data-action="new-client">+ Nuevo cliente</button></div>') + `
       ${noKey ? '<div class="callout warn"><p>Todavía no cargaste tu API key de Climatiq. Podés trabajar con la biblioteca de factores propios; para usar los factores de Climatiq, configurala en <a href="#/cuenta">Mi cuenta</a>.</p></div>' : ''}
       <div class="row" style="margin-bottom:14px"><input type="search" placeholder="Buscar por nombre o CUIT…" data-bind="ui.clientFilter" data-live="clients" style="max-width:340px" value="${esc(ui.clientFilter || '')}"></div>
       ${!list.length ? `<div class="card empty">${state.clients && state.clients.length ? 'Sin resultados.' : 'Todavía no tenés clientes. Creá el primero para empezar.'}</div>` : ''}
@@ -502,6 +504,7 @@
     const list = state.footprints;
     return `
       <div class="row" style="margin:16px 0"><span class="grow muted small">Las huellas de organización, evento y producto tienen objetos de estudio y límites distintos: <strong>nunca se suman entre sí</strong>.</span>
+        <button class="btn ghost" data-action="import-open" data-client="${state.client.id}">Importar desde Excel</button>
         <button class="btn" data-action="new-footprint">+ Nueva huella</button></div>
       ${!list.length ? '<div class="card empty">Este cliente todavía no tiene huellas.</div>' : ''}
       <div class="table-wrap card" style="padding:0">${list.length ? `<table>
@@ -719,7 +722,7 @@
   function renderFootprint(step) {
     const map = {
       datos: renderDatos, 'limites-org': renderLimitesOrg, grupos: renderGrupos, 'limites-informe': renderLimitesInf, periodo: renderPeriodo,
-      fuentes: renderFuentes, resultados: renderResultados, escenarios: renderEscenarios, gestion: renderGestion, sensibilidad: renderSensibilidad,
+      fuentes: renderFuentes, resultados: renderResultados, mejora: renderMejora, escenarios: renderEscenarios, gestion: renderGestion, sensibilidad: renderSensibilidad,
       calidad: renderCalidad, informe: renderInforme,
     };
     const fn = map[step] && STEP_DEFS[project.type].some(([id]) => id === step) ? map[step] : renderDatos;
@@ -741,7 +744,8 @@
         ${field('Cargo del responsable', 'p.purpose.responsibleRole')}
         ${field('Verificación', 'p.purpose.verification', { type: 'select', options: [['none', 'Sin verificación'], ['internal', 'Revisión interna'], ['limited', 'Externa — aseguramiento limitado'], ['reasonable', 'Externa — aseguramiento razonable']], help: 'Niveles de ISO 14064-3.' })}
         ${field('Organismo verificador', 'p.purpose.verifier', { placeholder: 'Si aplica' })}
-      </div></div>`;
+      </div>
+      <div style="margin-top:14px">${field('Alcance y límites declarados (texto para el informe)', 'p.purpose.scopeNotes', { type: 'textarea', placeholder: 'Ej. Control operacional: planta, oficinas y flota propia. Alcances 1, 2 y 3 parcial; inventario no exhaustivo.' })}</div></div>`;
   }
   function renderDatos() {
     const p = project;
@@ -1217,7 +1221,7 @@
 
   // ---------------- Paso: gestión ISO 20121 (evento) ----------------
   function renderGestion() {
-    const statusOpts = [['', 'Sin evaluar'], ['Cumple', 'Cumple'], ['Parcial', 'Parcial'], ['No cumple', 'No cumple'], ['No aplica', 'No aplica']];
+    const statusOpts = [['', 'Sin evaluar'], ['Cumple', 'Cumple'], ['Parcial', 'Parcial'], ['Sin evidencia', 'Sin evidencia'], ['No cumple', 'No cumple'], ['No aplica', 'No aplica']];
     return stepHead(stepNum('gestion'), 'Gestión sostenible del evento (ISO 20121)', 'Evaluación cualitativa de temas ambientales, sociales y de organización. <strong>No genera tCO₂e</strong> ni sustituye la cuantificación de GEI.') + `
       <div class="card"><div class="table-wrap"><table><thead><tr><th>Aspecto y pregunta</th><th>Evidencia esperada</th><th>Estado</th><th>Responsable</th><th>Mejora propuesta</th><th></th></tr></thead><tbody>
         ${project.iso20121.map((a, i) => `<tr>
@@ -1319,6 +1323,8 @@
       ${state.versions.length ? `<div class="card no-print"><h3>Versiones emitidas</h3><table><thead><tr><th>Versión</th><th>Fecha</th><th class="num">Total</th><th></th></tr></thead><tbody>
         ${state.versions.map((v) => `<tr><td>v${v.version}</td><td>${fmtDate(v.created_at)}</td><td class="num">${v.totals ? fmtK(v.totals.total_kg) + ' kgCO₂e' : '—'}</td><td class="num"><button class="btn ghost small" data-action="download-version" data-id="${v.id}">Descargar Word</button></td></tr>`).join('')}
       </tbody></table></div>` : ''}
+      <div class="card no-print"><h3>Textos del informe (opcional)</h3><p class="muted small">Si los dejás vacíos, la app redacta la introducción y las conclusiones con los datos del estudio. Separá los párrafos con una línea en blanco.</p>
+        <div class="grid two">${field('Introducción y contexto', 'p.report.intro', { type: 'textarea', placeholder: 'Texto automático' })}${field('Conclusiones y recomendaciones', 'p.report.conclusions', { type: 'textarea', placeholder: 'Texto automático' })}</div></div>
       <article class="report">${R.toHtml(blocks)}</article>`;
   }
 
@@ -1392,6 +1398,262 @@
     download(`${slug(state.client.name)}-${slug(state.fp.name)}.csv`, '﻿' + csv, 'text/csv;charset=utf-8');
   }
 
+  // ---------------- Paso: hotspots y plan de mejora ----------------
+  const EFFORT_OPTS = [['bajo', 'Bajo'], ['medio', 'Medio'], ['alto', 'Alto']];
+  const TERM_OPTS = [['corto', 'Corto (< 6 meses)'], ['mediano', 'Mediano (6-18 meses)'], ['largo', 'Largo (> 18 meses)']];
+  const TERM_SHORT = { corto: 'Corto', mediano: 'Mediano', largo: 'Largo' };
+  const effortBadge = (e) => `<span class="badge ${e === 'bajo' ? 'ok' : e === 'medio' ? 'warn' : 'err'}">Esfuerzo ${esc(e || '—')}</span>`;
+  function suggestionToAction(s) {
+    return { id: uid(), sourceId: s.sourceId, title: s.title, description: s.note || '', reductionPct: s.red, effort: s.effort, term: s.term, cost: s.cost, responsible: '', include: true, origin: 'sugerida' };
+  }
+  function renderMejora() {
+    const p = project, t = C.compute(p, state.lib);
+    if (!p.actions) p.actions = [];
+    const hs = Insights.hotspots(t);
+    ui.suggestions = Insights.suggestions(t);
+    const inPlan = (s) => p.actions.some((a) => a.sourceId === s.sourceId && a.title === s.title);
+    const plan = Insights.planTotals(t, p.actions);
+    const quick = ui.suggestions.map((s, i) => ({ s, i })).filter((x) => x.s.quick);
+    const other = ui.suggestions.map((s, i) => ({ s, i })).filter((x) => !x.s.quick);
+    const sugRow = ({ s, i }) => `<tr>
+      <td>${esc(s.title)}${s.note ? `<div class="muted small">${esc(s.note)}</div>` : ''}${s.data ? ' <span class="badge">mejora del dato</span>' : ''}</td>
+      <td>${esc(s.source)}${s.hotspot ? ' <span class="badge err">hotspot</span>' : ''}</td>
+      <td class="num">${fmtN(s.red, 0)}%<div class="muted small">${fmtK(s.kg)} kg</div></td>
+      <td>${effortBadge(s.effort)}</td><td>${TERM_SHORT[s.term] || ''}</td>
+      <td class="num">${inPlan(s) ? '<span class="badge ok">En el plan</span>' : `<button class="btn small" data-action="add-suggested" data-k="${i}">Agregar</button>`}</td></tr>`;
+    const srcOpts = [['', 'Elegí una fuente…'], ...t.rows.filter((r) => !r.derived).map((r) => [r.s.id, r.s.description])];
+    const max = hs.list.length ? hs.list[0].kg : 1;
+    return stepHead(stepNum('mejora'), 'Hotspots y plan de mejora', 'Identificá los puntos críticos (las fuentes que explican el 80% de las emisiones), marcá los quick wins y armá el plan de acción. Todo esto se incluye en el informe.') + `
+      ${t.isPartial ? partialBanner(t) : ''}
+      <div class="card"><h2>Puntos críticos (Pareto 80/20)</h2>
+        <p>${hs.hot.length ? `<strong>${hs.hot.length} de ${hs.count} fuentes</strong> concentran el <strong>${fmtN(hs.hotShare, 0)}%</strong> de las emisiones.` : 'Todavía no hay fuentes calculadas.'}</p>
+        <div class="table-wrap"><table><thead><tr><th>#</th><th>Fuente</th><th></th><th class="num">kgCO₂e</th><th class="num">%</th><th class="num">% acum.</th></tr></thead><tbody>
+          ${hs.list.map((h, k) => `<tr${h.hotspot ? ' class="hot"' : ''}><td>${k + 1}</td><td>${esc(h.row.s.description)}${h.row.derived ? ' <span class="badge">aguas arriba</span>' : ''} ${h.hotspot ? '<span class="badge err">hotspot</span>' : ''}</td>
+            <td style="min-width:120px"><div class="bar-track"><div class="bar-fill${h.hotspot ? ' hot' : ''}" style="width:${(h.kg / max) * 100}%"></div></div></td>
+            <td class="num">${fmtK(h.kg)}</td><td class="num">${fmtN(h.share, 1)}</td><td class="num">${fmtN(h.cumShare, 1)}</td></tr>`).join('')}
+        </tbody></table></div></div>
+      <div class="card"><div class="card-head"><h2>Quick wins sugeridos</h2>${quick.some((x) => !inPlan(x.s)) ? '<button class="btn small" data-action="add-all-quick">Agregar todos al plan</button>' : ''}</div>
+        <p class="muted small">Medidas de esfuerzo bajo y plazo corto sobre fuentes con peso. Los porcentajes son rangos típicos de referencia: ajustalos con el cliente.</p>
+        ${quick.length ? `<div class="table-wrap"><table><thead><tr><th>Acción</th><th>Fuente</th><th class="num">Reducción</th><th>Esfuerzo</th><th>Plazo</th><th></th></tr></thead><tbody>${quick.map(sugRow).join('')}</tbody></table></div>` : '<p>No hay quick wins con los datos actuales.</p>'}
+        ${other.length ? `<details class="faq"><summary>Otras acciones posibles (${other.length})</summary><div class="table-wrap"><table><tbody>${other.map(sugRow).join('')}</tbody></table></div></details>` : ''}
+      </div>
+      <div class="card"><div class="card-head"><h2>Plan de acción</h2><button class="btn small ghost" data-action="add-action">+ Acción propia</button></div>
+        ${p.actions.length ? `<div class="table-wrap"><table class="plan"><thead><tr><th>Acción</th><th>Fuente</th><th>Reducción %</th><th>Esfuerzo</th><th>Plazo</th><th>Responsable</th><th></th></tr></thead><tbody>
+          ${p.actions.map((a, i) => `<tr>
+            <td style="min-width:220px">${field('', `p.actions.${i}.title`)}${Insights.isQuick(a) ? '<span class="badge ok">quick win</span>' : ''}</td>
+            <td style="min-width:160px">${field('', `p.actions.${i}.sourceId`, { type: 'select', rerender: true, options: srcOpts })}</td>
+            <td style="width:110px">${field('', `p.actions.${i}.reductionPct`, { type: 'number', min: 0, step: 'any' })}<div class="muted small num">${fmtK(Insights.actionKg(t, a))} kg</div></td>
+            <td style="width:110px">${field('', `p.actions.${i}.effort`, { type: 'select', rerender: true, options: EFFORT_OPTS })}</td>
+            <td style="width:130px">${field('', `p.actions.${i}.term`, { type: 'select', rerender: true, options: TERM_OPTS })}</td>
+            <td style="min-width:120px">${field('', `p.actions.${i}.responsible`, { placeholder: 'Área' })}</td>
+            <td><button class="icon-btn" data-action="remove-action" data-i="${i}" title="Quitar">×</button></td></tr>`).join('')}
+        </tbody></table></div>
+        <div class="callout" style="margin-top:12px"><p>Potencial de reducción del plan: <strong>${fmtK(plan.kg)} kgCO₂e</strong> (${fmtN(plan.pct, 1)}% del total). Las reducciones sobre una misma fuente no superan el 100% de esa fuente.</p></div>`
+        : '<div class="empty">Agregá quick wins o acciones propias para armar el plan.</div>'}
+      </div>`;
+  }
+
+  // ---------------- Importar desde Excel ----------------
+  const XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+  function loadXlsx() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    if (loadXlsx.p) return loadXlsx.p;
+    loadXlsx.p = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = XLSX_URL;
+      s.onload = () => (window.XLSX ? resolve(window.XLSX) : reject(new Error('No se inicializó el lector de Excel.')));
+      s.onerror = () => { loadXlsx.p = null; reject(new Error('No se pudo descargar el lector de Excel. Revisá tu conexión.')); };
+      document.head.appendChild(s);
+    });
+    return loadXlsx.p;
+  }
+  const normName = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+
+  function openImport(fixedClientId) {
+    ui.import = { fixedClientId: fixedClientId || null, specs: [], errors: [], busy: false, target: fixedClientId || 'new', clientName: '' };
+    ui.modal = 'import'; renderModal();
+  }
+  async function handleImportFiles(files) {
+    const imp = ui.import;
+    imp.busy = true; imp.errors = []; imp.specs = []; renderModal();
+    try {
+      const X = await loadXlsx();
+      for (const file of files) {
+        try {
+          const wb = X.read(await file.arrayBuffer(), { type: 'array' });
+          const spec = Importer.parseWorkbook(wb, file.name);
+          spec.selected = true;
+          imp.specs.push(spec);
+        } catch (e) { imp.errors.push(`${file.name}: ${e.message}`); }
+      }
+      const order = { organizacion: 0, producto: 1, evento: 2 };
+      imp.specs.sort((a, b) => order[a.type] - order[b.type]);
+      if (imp.specs.length && !imp.fixedClientId) {
+        imp.clientName = imp.specs[0].clientName;
+        const existing = (state.clients || []).find((c) => normName(c.name) === normName(imp.clientName));
+        imp.target = existing ? existing.id : 'new';
+      }
+    } catch (e) { imp.errors.push(e.message); }
+    imp.busy = false; renderModal();
+  }
+  function importModal() {
+    const imp = ui.import;
+    const fixed = imp.fixedClientId && state.client && state.client.id === imp.fixedClientId ? state.client : null;
+    const typeBadge = (tp) => `<span class="badge ${tp === 'organizacion' ? 's1' : tp === 'evento' ? 's2' : 's3'}">${S.FOOTPRINT_TYPES[tp].short}</span>`;
+    return modalShell('Importar desde Excel', `
+      <p class="muted small">Subí uno o más Excel con la estructura del bootcamp (hojas <em>LEEME, Evidencias, Biblioteca_FE y Matriz_Clasificacion</em>). La app crea el cliente, carga la biblioteca de factores y arma cada huella con sus fuentes, clasificación, justificaciones, exclusiones, escenarios o sensibilidad, y un plan inicial con los quick wins.</p>
+      <label class="btn ghost">Elegir archivos .xlsx<input type="file" id="import-xlsx" accept=".xlsx,.xls" multiple hidden></label>
+      ${imp.busy ? '<p><span class="spinner"></span> Leyendo archivos…</p>' : ''}
+      ${imp.errors.map((e) => `<div class="callout danger" style="margin-top:10px"><p>${esc(e)}</p></div>`).join('')}
+      ${imp.specs.length ? `
+        <div class="grid" style="margin-top:16px">
+          ${fixed ? `<div class="field"><span>Cliente</span><div><strong>${esc(fixed.name)}</strong></div></div>`
+            : `${field('Importar en', 'ui.import.target', { type: 'select', rerender: true, options: [['new', 'Nuevo cliente'], ...(state.clients || []).map((c) => [c.id, c.name])] })}
+               ${imp.target === 'new' ? field('Nombre del cliente nuevo', 'ui.import.clientName') : ''}`}
+        </div>
+        <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th></th><th>Archivo</th><th>Tipo</th><th>Huella</th><th class="num">Fuentes</th><th class="num">Factores</th><th>Avisos</th></tr></thead><tbody>
+          ${imp.specs.map((sp, i) => `<tr><td>${check('', `ui.import.specs.${i}.selected`, { rerender: true })}</td><td class="small">${esc(sp.fileName)}</td><td>${typeBadge(sp.type)}</td><td>${esc(sp.name)}</td>
+            <td class="num">${sp.sources.filter((x) => x.include === 'yes').length} incl.${sp.exclusions && sp.exclusions.length ? ` · ${sp.exclusions.length} excl.` : ''}</td><td class="num">${sp.factors.length}</td>
+            <td>${sp.warnings.length ? `<details><summary class="badge warn">${sp.warnings.length}</summary><ul class="small">${sp.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></details>` : '<span class="badge ok">OK</span>'}</td></tr>`).join('')}
+        </tbody></table></div>
+        <p class="muted small">Los factores con el mismo código y valor equivalente se reutilizan; si el código existe con otro valor, se crea con un sufijo (p. ej. RDF-EV). Las categorías del Alcance 3 sin datos quedan excluidas con una justificación genérica que conviene revisar.</p>
+        <div class="row" style="margin-top:12px"><span class="grow"></span><button class="btn ghost" data-action="close-modal">Cancelar</button>
+          <button class="btn" data-action="run-import" ${imp.running || !imp.specs.some((s) => s.selected) ? 'disabled' : ''}>${imp.running ? '<span class="spinner"></span> Importando…' : 'Importar'}</button></div>` : ''}`);
+  }
+
+  function buildProjectFromSpec(spec, codeMap, lib, profile) {
+    const org = spec.type === 'organizacion';
+    const p = newProjectData(spec.type, spec.year, { name: spec.name });
+    Object.assign(p.purpose, spec.purpose, { responsible: (profile && profile.full_name) || '', scopeNotes: spec.header.limits, reportingUnit: spec.header.unit });
+    if (org) {
+      p.consolidation = spec.consolidation;
+      p.groups = [{ id: uid(), name: spec.groupName, type: 'plant', region: 'AR', address: '', province: '', equity: 100, control: true }];
+    } else {
+      const names = [];
+      spec.sources.forEach((x) => { if (x.classification && !/fuera/i.test(x.classification) && !names.includes(x.classification)) names.push(x.classification); });
+      p.groups = names.map((n) => ({ id: uid(), name: n, description: '' }));
+    }
+    const gid = (cls) => (org ? p.groups[0].id : (p.groups.find((g) => g.name === cls) || {}).id || '');
+    const base = (x) => ({
+      id: uid(), groupId: gid(x.classification), catId: x.catId || null, description: x.description, activityType: x.activityType || '',
+      include: /fuera/i.test(x.classification || '') ? 'no' : (x.include || 'yes'), justification: x.justification || '', custodian: x.custodian || '',
+      assumptions: x.assumptions || '', notes: x.notes || '', allocation: x.allocation || '', improvement: x.improvement || '',
+      method: 'library', libraryFactorId: '', quantity: x.quantity ?? '', unit: x.unit || '', factor: null, params: {}, searchHint: '',
+      elec: { energy: '', unit: 'kWh', recs: '', direct: '', year: '' },
+      quality: { method: x.qualityMethod || 'measured', uActivity: S.ACTIVITY_UNCERTAINTY[x.qualityMethod || 'measured'] ?? 5, uFactor: '' },
+      evidence: x.evidence || '', isRemoval: false, biogenic: '', result: null, error: null,
+    });
+    p.sources = spec.sources.map((x) => {
+      const s = base(x);
+      const f = codeMap[x.factorCode];
+      if (f) { s.libraryFactorId = f.id; if (!s.unit) s.unit = f.activity_unit; }
+      if (s.include === 'yes') {
+        const r = C.libraryEmission(s, lib);
+        if (!r.error) s.result = { co2e: r.kg, factorValue: num(r.factor.value), factorUnit: r.factor.activity_unit, factorCode: r.factor.code, factorUncertainty: r.factor.uncertainty, qtyConverted: r.qtyConverted, at: new Date().toISOString() };
+      }
+      return s;
+    });
+    if (org) {
+      p.period = { year: spec.year, start: `${spec.year}-01-01`, end: `${spec.year}-12-31` };
+      p.baseYear.year = spec.year;
+      const cats = p.boundaries.categories;
+      const inc = new Set(p.sources.filter((s) => s.include === 'yes').map((s) => s.catId));
+      S.CATEGORIES.forEach((cat) => {
+        cats[cat.id] = inc.has(cat.id)
+          ? { status: 'included', criteria: cat.scope === 3 ? { size: true, influence: true } : {}, justification: '' }
+          : cat.scope === 3
+            ? { status: 'excluded', criteria: {}, justification: 'No identificada en el relevamiento del período (inventario no exhaustivo).', improvement: 'Evaluar su relevancia con los criterios de significancia en el próximo inventario.' }
+            : { status: 'excluded', criteria: {}, justification: 'No se identificaron fuentes de este tipo en el relevamiento.', improvement: '' };
+      });
+      (spec.exclusions || []).forEach((e) => {
+        const impr = [e.needed ? `Dato necesario: ${e.needed}.` : '', e.responsible ? `Responsable: ${e.responsible}.` : ''].filter(Boolean).join(' ');
+        const incl = e.cats.filter((c) => inc.has(c));
+        if (incl.length) p.sources.push(base({ classification: '', catId: incl[0], description: e.name, include: 'no', justification: e.reason, improvement: impr, qualityMethod: 'estimated' }));
+        e.cats.filter((c) => !inc.has(c)).forEach((c) => {
+          const prev = cats[c] && cats[c].fromExcel;
+          cats[c] = { status: 'excluded', criteria: {}, fromExcel: true,
+            justification: prev ? `${cats[c].justification} · ${e.name}: ${e.reason}` : `${e.name}: ${e.reason}`,
+            improvement: prev ? `${cats[c].improvement} ${impr}` : impr };
+        });
+      });
+    }
+    if (spec.type === 'evento') {
+      Object.assign(p.event, spec.event);
+      if (spec.iso20121 && spec.iso20121.length) p.iso20121 = spec.iso20121.map((a) => ({ id: uid(), ...a }));
+      const a = spec.scenarioAssumptions;
+      const find = (re, unit) => p.sources.find((s) => s.include === 'yes' && s.unit === unit && (!re || re.test(s.description)));
+      const autos = find(/auto/i, 'vkm'), bus = find(null, 'pkm'), meals = find(null, 'comida');
+      const comF = meals ? C.libFactor(lib, meals.libraryFactorId) : null;
+      const round = (x) => Math.round(x * 100) / 100;
+      const sc = [];
+      if (a && autos && a.occNow && a.occNew) sc.push({ id: uid(), name: 'A · Auto compartido', description: `La ocupación de los autos pasa de ${a.occNow} a ${a.occNew} personas por vehículo: las mismas personas recorren menos vehículo·km. ${a.notes.occNew || ''}`.trim(), adjustments: [{ sourceId: autos.id, qtyPct: round((a.occNow / a.occNew - 1) * 100), factorId: '' }] });
+      if (a && autos && bus && a.shiftBus) sc.push({ id: uid(), name: 'B · Paso a ómnibus', description: `El ${round(a.shiftBus * 100)}% de quienes viajaban en auto pasa a ómnibus (pasajero·km = vehículo·km × ${a.occNow} personas por vehículo). No se suma con A porque se superponen.`, adjustments: [{ sourceId: autos.id, qtyPct: round(-a.shiftBus * 100), factorId: '' }, { sourceId: bus.id, qtyPct: round((num(autos.quantity) * a.occNow * a.shiftBus / num(bus.quantity)) * 100), factorId: '' }] });
+      if (a && meals && comF && a.mealShare && a.feLow) sc.push({ id: uid(), name: 'C · Menú bajo en carne', description: `El ${round(a.mealShare * 100)}% de las comidas se reemplaza por un menú bajo en carne (factor hipotético ${fmtN(a.feLow, 2)} kgCO₂e/comida), modelado como reducción equivalente del factor promedio.`, adjustments: [{ sourceId: meals.id, qtyPct: round(((1 - a.mealShare) + a.mealShare * a.feLow / num(comF.value) - 1) * 100), factorId: '' }] });
+      const A = sc.find((x) => x.name.startsWith('A')), Cc = sc.find((x) => x.name.startsWith('C'));
+      if (A && Cc) sc.push({ id: uid(), name: 'A + C · Combinado', description: 'Auto compartido y menú bajo en carne son compatibles y se suman.', adjustments: [...A.adjustments, ...Cc.adjustments].map((x) => ({ ...x })) });
+      p.scenarios = sc;
+    }
+    if (spec.type === 'producto') {
+      Object.assign(p.product, spec.product);
+      p.sensitivity = (spec.sensitivity || []).map((x) => {
+        const words = x.target.split(/\s+/).filter((w) => w.length > 3);
+        const src = p.sources.find((s) => {
+          if (s.include !== 'yes') return false;
+          const f = C.libFactor(lib, s.libraryFactorId);
+          const txt = `${s.description} ${f ? f.name : ''}`.toLowerCase();
+          return txt.includes(x.target) || words.some((w) => txt.includes(w));
+        });
+        return src ? { id: uid(), sourceId: src.id, pct: x.pct } : null;
+      }).filter(Boolean);
+    }
+    // Plan inicial: los quick wins sugeridos
+    const t = C.compute(p, lib);
+    p.actions = Insights.suggestions(t).filter((s) => s.quick).map(suggestionToAction);
+    return p;
+  }
+
+  async function runImport() {
+    const imp = ui.import;
+    const specs = imp.specs.filter((s) => s.selected);
+    if (!specs.length) return;
+    imp.running = true; renderModal();
+    try {
+      let client;
+      if (imp.target && imp.target !== 'new') client = await DB.clients.get(imp.target);
+      else {
+        const name = String(imp.clientName || specs[0].clientName).trim();
+        if (!name) throw new Error('Escribí el nombre del cliente.');
+        client = await DB.clients.create({ name });
+      }
+      let lib = await DB.factors.list(client.id);
+      const profile = state.profile || await DB.profile.get().catch(() => null);
+      const SUFFIX = { organizacion: 'ORG', evento: 'EV', producto: 'PR' };
+      let created = 0, reused = 0, fps = 0;
+      for (const spec of specs) {
+        const codeMap = {};
+        for (const f of spec.factors) {
+          const same = lib.find((x) => x.code.toLowerCase() === f.code.toLowerCase());
+          if (same && Importer.equivalentFactor(same, f)) { codeMap[f.code] = same; reused++; continue; }
+          let code = f.code;
+          if (same) { code = `${f.code}-${SUFFIX[spec.type]}`; let k = 2; while (lib.some((x) => x.code.toLowerCase() === code.toLowerCase())) code = `${f.code}-${SUFFIX[spec.type]}${k++}`; }
+          const row = await DB.factors.create({ client_id: client.id, code, name: f.name, value: f.value, activity_unit: f.activity_unit, source: f.source, notes: f.notes });
+          lib.push(row); codeMap[f.code] = row; created++;
+        }
+        const data = buildProjectFromSpec(spec, codeMap, lib, profile);
+        const t = C.compute(data, lib);
+        const fp = await DB.footprints.create({ client_id: client.id, type: spec.type, name: spec.name, period_year: spec.year, data, completeness: t.completeness, total_kg: t.total });
+        DB.audit.log({ client_id: client.id, footprint_id: fp.id, entity: 'huella', action: 'importada', detail: { archivo: spec.fileName, fuentes: data.sources.length, total_kg: t.total } });
+        fps++;
+      }
+      ui.modal = null; ui.import = null;
+      state.client = null; state.fp = null; project = null;
+      toast(`Importación lista: ${fps} huella(s), ${created} factor(es) nuevos y ${reused} reutilizados.`);
+      go(`#/cliente/${client.id}/huellas`);
+    } catch (e) {
+      imp.running = false; imp.errors = [e.message]; renderModal();
+    }
+  }
+
   // ============================================================
   // Modales
   // ============================================================
@@ -1407,6 +1669,7 @@
     else if (m === 'paste') el.innerHTML = pasteModal();
     else if (m === 'client') el.innerHTML = modalShell('Nuevo cliente', `<form data-action-submit="create-client">${clientForm()}<div class="row" style="margin-top:16px"><span class="grow"></span><button class="btn ghost" type="button" data-action="close-modal">Cancelar</button><button class="btn" type="submit">Crear cliente</button></div></form>`, 'narrow');
     else if (m === 'footprint') el.innerHTML = footprintModal();
+    else if (m === 'import' && ui.import) el.innerHTML = importModal();
   }
   function footprintModal() {
     const f = ui.form;
@@ -1461,6 +1724,12 @@
   const findSource = (id) => project.sources.find((x) => x.id === id);
   const actions = {
     'scroll-to'(d) { const el = document.getElementById(d.target); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+    'import-open'(d) { openImport(d.client || null); },
+    'run-import'() { runImport(); },
+    'add-suggested'(d) { const s = ui.suggestions && ui.suggestions[Number(d.k)]; if (!s) return; project.actions = project.actions || []; project.actions.push(suggestionToAction(s)); saveFootprint(); render(); },
+    'add-all-quick'() { project.actions = project.actions || []; (ui.suggestions || []).filter((s) => s.quick && !project.actions.some((a) => a.sourceId === s.sourceId && a.title === s.title)).forEach((s) => project.actions.push(suggestionToAction(s))); saveFootprint(); render(); },
+    'add-action'() { project.actions = project.actions || []; project.actions.push({ id: uid(), sourceId: '', title: '', description: '', reductionPct: '', effort: 'medio', term: 'mediano', responsible: '', include: true, origin: 'propia' }); saveFootprint(); render(); },
+    'remove-action'(d) { project.actions.splice(Number(d.i), 1); saveFootprint(); render(); },
     'toggle-nav'() { ui.navOpen = !ui.navOpen; document.getElementById('steps-nav').classList.toggle('open', ui.navOpen); },
     refresh() { render(); },
     'close-modal'() { ui.modal = null; ui.search = null; renderModal(); },
@@ -1746,6 +2015,7 @@
   document.addEventListener('input', onBind);
   document.addEventListener('change', (ev) => {
     const el = ev.target;
+    if (el.id === 'import-xlsx') { if (el.files && el.files.length) handleImportFiles([...el.files]); return; }
     if (el.type === 'checkbox' || el.type === 'radio' || el.tagName === 'SELECT') onBind(ev);
     // Al salir de un campo de texto de la huella se actualizan validaciones y totales (sin perder el foco del siguiente campo)
     else if (el.dataset && el.dataset.bind && (el.hasAttribute('data-rerender') || /^p\./.test(el.dataset.bind))) deferRender();
@@ -1804,6 +2074,7 @@
           `Pegá con <strong>Ctrl + V</strong> y tocá ${btn('Revisar')}.`,
           `Revisá la tabla: cada fila tiene que decir <span class="badge ok">OK</span>. Después tocá ${btn('Importar')}.`,
         ], 'También podés cargar factores de a uno con “+ Nuevo factor”. Anotá siempre de dónde sale cada factor (columna Fuente): el informe lo muestra.')}
+        ${step(3, 'Atajo: importá un estudio completo desde Excel', [`En ${btn('Clientes')} (o dentro del cliente) tocá ${btn('Importar desde Excel')}.`, 'Elegí uno o más Excel con la estructura del bootcamp (LEEME, Evidencias, Biblioteca_FE y Matriz_Clasificacion).', `Revisá la vista previa y tocá ${btn('Importar')}: se crean el cliente, la biblioteca de factores y cada huella con sus fuentes, justificaciones, exclusiones y un plan inicial.`], 'Después revisá cada paso: las categorías sin datos quedan excluidas con una justificación genérica que conviene adaptar.')}
       </div>
 
       <div class="card" id="h-huella"><h2>C. Para cada huella</h2>
@@ -1814,9 +2085,9 @@
         ], 'Las tres huellas son estudios distintos: nunca se suman entre sí.')}
         ${step(2, 'Seguí los pasos del menú de la izquierda, en orden', [
           'Cada paso tiene un número. Cuando está completo, aparece un ✓ verde.',
-          '<strong>Organizacional:</strong> objetivo → instalaciones → qué alcances incluís → año → fuentes → resultados → calidad → informe.',
-          '<strong>Evento:</strong> datos y asistentes → componentes (montaje, visitantes, catering…) → fuentes → resultados → escenarios de reducción → gestión ISO 20121 → calidad → informe.',
-          '<strong>Producto:</strong> producto y unidad (por ejemplo, 1 caja) → etapas → fuentes → resultados → sensibilidad → calidad → informe.',
+          '<strong>Organizacional:</strong> objetivo → instalaciones → qué alcances incluís → año → fuentes → resultados → hotspots y plan de mejora → calidad → informe.',
+          '<strong>Evento:</strong> datos y asistentes → componentes (montaje, visitantes, catering…) → fuentes → resultados → escenarios de reducción → hotspots y plan de mejora → gestión ISO 20121 → calidad → informe.',
+          '<strong>Producto:</strong> producto y unidad (por ejemplo, 1 caja) → etapas → fuentes → resultados → sensibilidad → hotspots y plan de mejora → calidad → informe.',
         ], 'Todo se guarda solo mientras escribís. Arriba vas a ver “Guardado”.')}
       </div>
 
@@ -1846,11 +2117,12 @@
           `Paso ${btn('Resultados')}: totales, gráficos y detalle por fuente.`,
           'Si dice <span class="badge warn">PARCIAL</span>, todavía faltan fuentes. Sirve para trabajar, pero no para comunicar.',
         ])}
-        ${step(2, 'Revisá la calidad', [
+        ${step(2, 'Hotspots y plan de mejora', ['La app ordena las fuentes de mayor a menor y marca como <strong>hotspots</strong> las que explican el 80% de las emisiones.', 'Propone <strong>quick wins</strong> (esfuerzo bajo, plazo corto) y otras acciones: tocá <em>Agregar</em> para sumarlas al plan, o cargá acciones propias.', 'Ajustá el % de reducción, el plazo y el responsable con el cliente: el informe muestra el potencial total de reducción.'])}
+        ${step(3, 'Revisá la calidad', [
           `Paso ${btn('Calidad y validación')}: resolvé lo que diga “Pendiente”.`,
           'Tildá los principios al final de la página.',
         ])}
-        ${step(3, 'Descargá o emití el informe', [
+        ${step(4, 'Descargá o emití el informe', [
           `${btn('Descargar Word')}: lo podés bajar en cualquier momento. Si falta algo, sale marcado como BORRADOR.`,
           `${btn('Emitir informe')}: se habilita con el 100% y sin errores. Guarda una versión final que no se puede modificar (v1, v2…) y descarga el Word.`,
         ], 'Si cambiás algo después de emitir, la huella vuelve a borrador, pero la versión emitida queda guardada y la podés volver a descargar.')}
