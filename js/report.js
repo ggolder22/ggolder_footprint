@@ -33,13 +33,7 @@ window.Report = (function () {
 
   function header(b, ctx, title) {
     const { project: p, client: c, t, draft, version } = ctx;
-    b.eyebrow(S.FOOTPRINT_TYPES[p.type].name + (draft ? ' · BORRADOR' : version ? ` · Versión ${version}` : ''));
-    b.h1(title);
-    b.note(`Preparado tomando como referencia ${S.FOOTPRINT_TYPES[p.type].norms}. ${draft ? 'Generado' : 'Emitido'} el ${new Date().toLocaleDateString('es-AR')}.`);
     if (draft) b.alert(`BORRADOR — Completitud ${fmtN(t.completeness * 100, 0)}%. Este documento no es apto para comunicación externa: faltan fuentes por calcular o hay errores de validación.`);
-    b.h2('Organización que informa');
-    b.kv([['Razón social', d(c.name)], ['CUIT', d(S.formatCuit(c.cuit))], ['Sector', d(c.sector)],
-      ['Domicilio', d([c.address, c.province].filter(Boolean).join(', '))], ['Responsable', d([p.purpose.responsible, p.purpose.responsibleRole].filter(Boolean).join(', '))]]);
   }
 
   function sourcesTable(b, ctx, opt = {}) {
@@ -82,7 +76,7 @@ window.Report = (function () {
       (p.purpose.verification === 'limited' || p.purpose.verification === 'reasonable'
         ? `Será sometido a ${verifTxt(p.purpose.verification).toLowerCase()} conforme a ISO 14064-3.`
         : 'No fue verificado por un tercero independiente.'));
-    b.sign([d(p.purpose.responsible), d(p.purpose.responsibleRole)]);
+    b.para('Los datos del emisor, sus matrículas y certificaciones, y la firma del profesional responsable se presentan al final del documento.');
   }
 
   // ------------------------------------------------------------
@@ -133,6 +127,10 @@ window.Report = (function () {
   function intro(b, ctx) {
     const { project: p, client: c } = ctx;
     b.h2('Introducción y contexto');
+    b.h3('Organización que informa');
+    b.kv([['Razón social', d(c.name)], ['CUIT', d(S.formatCuit(c.cuit))], ['Sector', d(c.sector)],
+      ['Domicilio', d([c.address, c.province].filter(Boolean).join(', '))], ['Responsable del estudio', d([p.purpose.responsible, p.purpose.responsibleRole].filter(Boolean).join(', '))]]);
+    b.h3('Encargo y objetivo');
     if (String(p.report && p.report.intro || '').trim()) { paragraphs(b, p.report.intro); }
     else {
       const what = { organizacion: `el inventario de gases de efecto invernadero (GEI) correspondiente a ${p.period.year}`, evento: `la medición de la huella de carbono de ${d(p.event && p.event.name)}`, producto: `la huella de carbono de ${lower1(d(p.product && p.product.name))}` }[p.type];
@@ -409,17 +407,143 @@ window.Report = (function () {
     return b.B;
   }
 
-  function model(ctx) {
+  function typeModel(ctx) {
     if (ctx.project.type === 'evento') return eventModel(ctx);
     if (ctx.project.type === 'producto') return productModel(ctx);
     return orgModel(ctx);
   }
 
   // ------------------------------------------------------------
+  // Datos del documento: código, versión, emisor, fechas
+  // ------------------------------------------------------------
+  const TYPE_CODE = { organizacion: 'ORG', evento: 'EVE', producto: 'PRO' };
+  const DOC_TITLE = { organizacion: 'Informe de inventario de gases de efecto invernadero', evento: 'Informe de huella de carbono de evento', producto: 'Informe de huella de carbono de producto' };
+  const fmtDate = (s) => new Date(s || Date.now()).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  function initials(name) {
+    const words = String(name || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\b(s\.?a\.?|s\.?r\.?l\.?|s\.?a\.?s\.?|spa|ltda)\b/gi, '').split(/[^A-Za-z0-9]+/).filter((w) => w.length > 1 && !/^(de|del|la|las|los|y|el)$/i.test(w));
+    return (words.map((w) => w[0]).join('').toUpperCase() || 'CLI').slice(0, 4);
+  }
+  function issuerOf(ctx) {
+    const i = ctx.issuer || {};
+    return { company: i.company || 'Emisor', legalName: i.legalName || '', name: i.name || ctx.project.purpose.responsible || '', title: i.title || '', license: i.license || '', registry: i.registry || '', role: i.role || '',
+      email: i.email || '', phone: i.phone || '', web: i.web || '', address: i.address || '', certifications: i.certifications || '', prefix: (i.prefix || i.company || 'DOC').replace(/\s+/g, '').toUpperCase().slice(0, 8) };
+  }
+  function docMeta(ctx) {
+    const { project: p, client: c, draft, version } = ctx;
+    const iss = issuerOf(ctx);
+    const study = p.type === 'evento' ? d(p.event && p.event.name) : p.type === 'producto' ? d(p.product && p.product.name) : `Inventario de GEI ${p.period.year}`;
+    const code = `${iss.prefix}-HC-${TYPE_CODE[p.type]}-${p.period.year || new Date().getFullYear()}-${initials(c.name)}`;
+    return {
+      title: DOC_TITLE[p.type], study, client: c.name, code, draft: !!draft,
+      versionLabel: draft ? 'Borrador' : version ? `v${version}` : 'Sin emitir',
+      status: draft ? 'Borrador — no apto para comunicación externa' : version ? 'Emitido' : 'Sin emitir',
+      date: fmtDate(ctx.issuedAt), issuer: iss,
+      description: S.FOOTPRINT_TYPES[p.type].norms,
+    };
+  }
+
+  // ------------------------------------------------------------
+  // Páginas especiales
+  // ------------------------------------------------------------
+  function docControl(b, ctx) {
+    const m = docMeta(ctx);
+    const p = ctx.project;
+    const iss = m.issuer;
+    b.h2('Control del documento');
+    b.kv([['Documento', `${m.title}\n${m.study}`], ['Código', m.code], ['Versión', m.versionLabel], ['Estado', m.status], ['Fecha de emisión', m.date], ['Cliente', m.client],
+      ['Elaborado por', [iss.name, [iss.title, iss.license, iss.registry].filter(Boolean).join(' · '), iss.company].filter(Boolean).join('\n')],
+      ['Revisado por', d(p.report && p.report.reviewer)], ['Aprobado por (cliente)', d(p.report && p.report.approver)], ['Normas de referencia', S.FOOTPRINT_TYPES[p.type].norms]]);
+    b.h3('Historial de versiones');
+    const hist = (ctx.history || []).slice().sort((a, x) => a.version - x.version);
+    const rows = hist.map((h) => [`v${h.version}`, fmtDate(h.date), d(h.note), h.total_kg != null ? `${fmtK(h.total_kg)} kgCO₂e` : '—']);
+    if (ctx.draft) rows.push(['Borrador', fmtDate(), 'Versión de trabajo, no emitida', `${fmtK(ctx.t.total)} kgCO₂e`]);
+    b.table(['Versión', 'Fecha', 'Descripción del cambio', 'Resultado'], rows, { num: [3], widths: [1.2, 1.6, 5, 2.2], empty: 'Sin versiones emitidas.' });
+    b.note('Las versiones emitidas se conservan sin cambios en el sistema de gestión del emisor. Las copias impresas no son controladas.');
+  }
+
+  const GLOSSARY = {
+    common: [
+      ['GEI', 'Gas de efecto invernadero: CO₂, metano (CH₄), óxido nitroso (N₂O), hidrofluorocarbonos (HFC), perfluorocarbonos (PFC), SF₆ y NF₃.'],
+      ['CO₂ equivalente (CO₂e)', 'Unidad que expresa el efecto de distintos gases sobre el clima como la cantidad de CO₂ que produciría el mismo calentamiento.'],
+      ['PCG (GWP)', 'Potencial de calentamiento global: factor que convierte cada gas a CO₂e para un horizonte de 100 años, según el IPCC.'],
+      ['Dato de actividad', 'Medida cuantitativa de la actividad que genera emisiones: kWh, m³, litros, toneladas, km, etc.'],
+      ['Factor de emisión', 'Coeficiente que relaciona el dato de actividad con las emisiones (por ejemplo, kgCO₂e por m³ de gas).'],
+      ['Aguas arriba / aguas abajo', 'Etapas previas o necesarias para operar (compras, fletes de insumos) / etapas posteriores ligadas a lo que se vende (distribución, uso, fin de vida).'],
+      ['Hotspot (punto crítico)', 'Fuente que, ordenada de mayor a menor, forma parte del grupo que explica el 80% de las emisiones.'],
+      ['Quick win', 'Medida de reducción de bajo esfuerzo y costo, aplicable en el corto plazo.'],
+      ['Completitud', 'Porcentaje de las fuentes incluidas que están calculadas y validadas.'],
+      ['Incertidumbre', 'Rango dentro del cual se espera que esté el valor real; se combina por propagación de errores (IPCC 2006).'],
+      ['Trazabilidad', 'Capacidad de reconstruir cada resultado: dato, evidencia, factor, fuente del factor y decisiones tomadas.'],
+      ['Verificación', 'Evaluación independiente de la declaración de GEI según ISO 14064-3, con aseguramiento limitado o razonable.'],
+    ],
+    organizacion: [
+      ['Alcance 1', 'Emisiones directas de fuentes propias o controladas: combustión estacionaria y móvil, procesos y fugas.'],
+      ['Alcance 2', 'Emisiones indirectas por la generación de la electricidad, el vapor, el calor o el frío adquiridos.'],
+      ['Alcance 3', 'Otras emisiones indirectas de la cadena de valor, organizadas en 15 categorías.'],
+      ['Categorías ISO 14064-1', '1 directas · 2 energía importada · 3 transporte · 4 productos que usa la organización · 5 uso de sus productos · 6 otras fuentes.'],
+      ['Límite organizacional', 'Operaciones incluidas en el inventario según el enfoque de control operacional, control financiero o participación accionaria.'],
+      ['Año base', 'Período de referencia contra el cual se comparan las emisiones de los años siguientes.'],
+      ['Método de ubicación / mercado', 'Formas de calcular el Alcance 2: con el factor promedio de la red, o con los instrumentos contractuales del suministro.'],
+    ],
+    evento: [
+      ['Componente', 'Bloque de actividades del evento (montaje, visitantes, catering, residuos, desmontaje) usado para ordenar las emisiones.'],
+      ['Indicador por asistente', 'Huella total del evento dividida por la cantidad de asistentes.'],
+      ['Escenario de reducción', 'Cálculo alternativo que estima la huella si se aplicara una medida (transporte compartido, cambio de menú, etc.).'],
+      ['ISO 20121', 'Norma de sistemas de gestión de la sostenibilidad de eventos; no es un método de cálculo de emisiones.'],
+      ['Vehículo·km / pasajero·km', 'Distancia recorrida por vehículo o por persona; no se mezclan sin ajustar el factor.'],
+    ],
+    producto: [
+      ['Unidad declarada / funcional', 'Cantidad de producto a la que se refiere el resultado (por ejemplo, 1 caja terminada).'],
+      ['Cuna a puerta', 'Límite del sistema que abarca desde la extracción de materias primas hasta que el producto sale de la planta.'],
+      ['Asignación', 'Regla para repartir consumos compartidos entre productos o lotes (por masa, tiempo de máquina, etc.).'],
+      ['Análisis de sensibilidad', 'Evaluación de cuánto cambia el resultado al variar un dato o un factor.'],
+      ['Doble conteo', 'Contabilizar dos veces el mismo flujo (por ejemplo, recortes ya incluidos en la materia prima).'],
+    ],
+  };
+  function glossary(b, ctx) {
+    b.h2('Glosario');
+    const terms = [...GLOSSARY.common, ...(GLOSSARY[ctx.project.type] || [])].sort((a, x) => a[0].localeCompare(x[0], 'es'));
+    b.table(['Término', 'Definición'], terms, { widths: [2.6, 7.4] });
+  }
+
+  function issuerPage(b, ctx) {
+    const iss = issuerOf(ctx);
+    b.h2('Datos del emisor y certificaciones');
+    b.kv([['Empresa emisora', [iss.company, iss.legalName].filter(Boolean).join('\n')], ['Profesional responsable', d(iss.name)], ['Título', d(iss.title)], ['Matrícula profesional', d(iss.license)], ['Registro de consultor ambiental', d(iss.registry)], ['Función', d(iss.role)],
+      ['Contacto', d([iss.email, iss.phone, iss.web].filter(Boolean).join(' · '))], ['Domicilio', d(iss.address)]]);
+    const certs = String(iss.certifications || '').split(/\n/).map((x) => x.trim()).filter(Boolean);
+    b.h3('Certificaciones, habilitaciones y formación');
+    if (certs.length) b.table(['Certificación / habilitación'], certs.map((x) => [x]), { widths: [10] });
+    else b.para('—');
+    b.h3('Declaración de responsabilidad profesional');
+    b.para(`Declaro que el presente informe fue elaborado bajo mi responsabilidad profesional, con la información provista por ${ctx.client.name} y los métodos descriptos en este documento. Los resultados dependen de la calidad y la integridad de los datos suministrados por el cliente.`);
+    b.sign([d(iss.name), [iss.title, iss.license, iss.registry].filter(Boolean).join(' · ') + (iss.company ? `\n${iss.company}` : '')]);
+  }
+
+  function model(ctx) {
+    const m = docMeta(ctx);
+    const body = typeModel(ctx);
+    const g = builder(); glossary(g, ctx);
+    const all = [...body, ...g.B];
+    // Numeración de capítulos (los anexos y el glosario no se numeran)
+    let n = 0;
+    all.forEach((x) => { if (x.t === 'h2' && !/^(Anexo|Glosario)/.test(x.text)) x.text = `${++n}. ${x.text}`; });
+    const ctrl = builder(); docControl(ctrl, ctx);
+    const iss = builder(); issuerPage(iss, ctx);
+    return [
+      { t: 'section', kind: 'cover' }, { t: 'cover', meta: m, ctx: { type: ctx.project.type, period: ctx.project.period, norms: m.description } },
+      { t: 'section', kind: 'body' }, ...ctrl.B, { t: 'pagebreak' },
+      { t: 'toc', items: all.filter((x) => x.t === 'h2').map((x) => x.text) }, { t: 'pagebreak' },
+      ...all, { t: 'pagebreak' }, ...iss.B,
+      { t: 'section', kind: 'back' }, { t: 'backcover', meta: m },
+    ];
+  }
+
+  // ------------------------------------------------------------
   function toHtml(blocks) {
     const runs = (rs) => rs.map((r) => (r.b ? `<strong>${esc(r.text)}</strong>` : esc(r.text))).join('');
     const cell = (c) => { const [a, ...rest] = String(c).split('\n'); return esc(a) + (rest.length ? `<br><small class="muted">${esc(rest.join(' '))}</small>` : ''); };
-    return blocks.map((b) => {
+    const body = blocks.map((b) => {
       switch (b.t) {
         case 'eyebrow': return `<div class="report-eyebrow">${esc(b.text)}</div>`;
         case 'h1': return `<h1>${esc(b.text)}</h1>`;
@@ -427,17 +551,35 @@ window.Report = (function () {
         case 'h3': return `<h3>${esc(b.text)}</h3>`;
         case 'p': return `<p${b.muted ? ' class="muted small"' : ''}>${runs(b.runs)}</p>`;
         case 'alert': return `<div class="callout warn"><p><strong>${esc(b.text)}</strong></p></div>`;
-        case 'kv': return `<dl>${b.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
-        case 'sign': return `<p style="margin-top:40px">______________________________<br>${esc(b.lines[0])}<br><span class="muted">${esc(b.lines[1])}</span></p>`;
+        case 'kv': return `<dl>${b.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v).replace(/\n/g, '<br>')}</dd>`).join('')}</dl>`;
+        case 'sign': return `<p style="margin-top:40px">______________________________<br>${esc(b.lines[0])}<br><span class="muted">${esc(b.lines[1]).replace(/\n/g, '<br>')}</span></p>`;
+        case 'pagebreak': return '<div class="page-break" aria-hidden="true"></div>';
+        case 'section': return b.kind === 'cover' ? '' : '<div class="page-break" aria-hidden="true"></div>';
+        case 'toc': return `<h2>Índice</h2><ol class="report-toc">${b.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>`;
+        case 'cover': {
+          const m = b.meta;
+          return `<div class="report-cover"><div class="cover-band"></div><div class="cover-issuer">${esc(m.issuer.company)}</div>
+            <div class="report-eyebrow">${esc(m.title)}</div><div class="cover-title">${esc(m.study)}</div><div class="cover-client">${esc(m.client)}</div>
+            ${m.draft ? '<div class="callout warn"><p><strong>BORRADOR — no apto para comunicación externa</strong></p></div>' : ''}
+            <dl class="cover-meta"><dt>Código</dt><dd>${esc(m.code)}</dd><dt>Versión</dt><dd>${esc(m.versionLabel)}</dd><dt>Fecha de emisión</dt><dd>${esc(m.date)}</dd>
+            <dt>Elaborado por</dt><dd>${esc([m.issuer.name, m.issuer.license].filter(Boolean).join(' · '))}<br>${esc(m.issuer.company)}</dd><dt>Normas</dt><dd>${esc(m.description)}</dd></dl></div>`;
+        }
+        case 'backcover': {
+          const m = b.meta;
+          return `<div class="report-back"><div class="cover-issuer">${esc(m.issuer.company)}</div><p>${esc([m.issuer.name, m.issuer.title, m.issuer.license].filter(Boolean).join(' · '))}</p>
+            <p class="muted">${esc([m.issuer.email, m.issuer.phone, m.issuer.web].filter(Boolean).join(' · '))}</p>
+            <p class="muted small">Documento ${esc(m.code)} · ${esc(m.versionLabel)}. Elaborado para uso de ${esc(String(m.client || '').replace(/\.$/, ''))}. Su reproducción total o parcial requiere autorización del cliente y del emisor.</p></div>`;
+        }
         case 'table': {
           const n = (i) => ((b.num || []).includes(i) ? ' class="num"' : '');
-          const body = b.rows.length ? b.rows.map((r, ri) => `<tr${ri === b.total ? ' class="total"' : (b.sub || []).includes(ri) ? ' class="sub"' : ''}>${r.map((c, i) => `<td${n(i)}>${cell(c)}</td>`).join('')}</tr>`).join('')
+          const rows = b.rows.length ? b.rows.map((r, ri) => `<tr${ri === b.total ? ' class="total"' : (b.sub || []).includes(ri) ? ' class="sub"' : ''}>${r.map((c, i) => `<td${n(i)}>${cell(c)}</td>`).join('')}</tr>`).join('')
             : `<tr><td colspan="${b.head.length}" class="muted">${esc(b.empty || 'Sin datos.')}</td></tr>`;
-          return `<div class="table-wrap"><table><thead><tr>${b.head.map((h, i) => `<th${n(i)}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
+          return `<div class="table-wrap"><table><thead><tr>${b.head.map((h, i) => `<th${n(i)}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
         }
         default: return '';
       }
     }).join('\n');
+    return body;
   }
 
   // ------------------------------------------------------------
@@ -455,22 +597,26 @@ window.Report = (function () {
     return loadDocx.p;
   }
 
-  async function toDocxBlob(blocks, meta) {
+  async function toDocxBlob(blocks) {
     const D = await loadDocx();
-    const { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle, ShadingType, Footer, Header, PageNumber } = D;
-    const GREEN = '1F7A5A', MUTED = '5D6B64', LINE = 'D5DBD3';
-    const PAGE_W = 11906, MARGIN = 1134, CW = PAGE_W - 2 * MARGIN;
+    const { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle, ShadingType, Footer, Header, PageNumber, TableOfContents, PageBreak, VerticalAlign } = D;
+    const GREEN = '1F7A5A', DARK = '165C43', MUTED = '5D6B64', LINE = 'D5DBD3';
+    const PAGE_W = 11906, PAGE_H = 16838, MARGIN = 1134, CW = PAGE_W - 2 * MARGIN;
     const border = { style: BorderStyle.SINGLE, size: 4, color: LINE };
     const none = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
+    const noBorders = { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none };
+    const meta = (blocks.find((b) => b.t === 'cover') || {}).meta || { issuer: {} };
+    const iss = meta.issuer || {};
+    const tagline = iss.legalName || 'Consultoría ambiental';
     const paras = (text, o = {}) => String(text ?? '').split('\n').map((line, i) => new Paragraph({
-      alignment: o.right ? AlignmentType.RIGHT : AlignmentType.LEFT, spacing: { before: 40, after: 40 },
-      children: [new TextRun({ text: line, bold: !!o.bold || (i > 0 && /^(HOTSPOT|QUICK WIN)$/.test(line)), size: i > 0 ? 16 : 18, color: o.color || (i > 0 ? (/^HOTSPOT$/.test(line) ? 'B3261E' : /^QUICK WIN$/.test(line) ? '1F7A5A' : MUTED) : undefined) })],
+      alignment: o.right ? AlignmentType.RIGHT : o.center ? AlignmentType.CENTER : AlignmentType.LEFT, spacing: { before: o.tight ? 0 : 40, after: o.tight ? 0 : 40 },
+      children: [new TextRun({ text: line, bold: !!o.bold || (i > 0 && /^(HOTSPOT|QUICK WIN)$/.test(line)), size: o.size || (i > 0 ? 16 : 18), color: o.color || (i > 0 ? (/^HOTSPOT$/.test(line) ? 'B3261E' : /^QUICK WIN$/.test(line) ? GREEN : MUTED) : undefined) })],
     }));
     const widths = (b) => { const w = b.widths || b.head.map(() => 1); const s = w.reduce((a, x) => a + x, 0); return w.map((x) => Math.round((x / s) * CW)); };
     const table = (b) => {
       const cols = widths(b);
       const right = (i) => (b.num || []).includes(i);
-      const head = new TableRow({ tableHeader: true, children: b.head.map((h, i) => new TableCell({ width: { size: cols[i], type: WidthType.DXA }, shading: { type: ShadingType.CLEAR, color: 'auto', fill: 'E3F1EA' }, margins: { left: 90, right: 90 }, children: paras(h, { bold: true, right: right(i), color: '165C43' }) })) });
+      const head = new TableRow({ tableHeader: true, children: b.head.map((h, i) => new TableCell({ width: { size: cols[i], type: WidthType.DXA }, shading: { type: ShadingType.CLEAR, color: 'auto', fill: 'E3F1EA' }, margins: { left: 90, right: 90 }, children: paras(h, { bold: true, right: right(i), color: DARK }) })) });
       const rows = b.rows.length ? b.rows.map((r, ri) => new TableRow({ children: r.map((c, i) => new TableCell({
         width: { size: cols[i], type: WidthType.DXA }, margins: { left: 90, right: 90 },
         shading: ri === b.total ? { type: ShadingType.CLEAR, color: 'auto', fill: 'F0F2EE' } : undefined,
@@ -478,44 +624,117 @@ window.Report = (function () {
         : [new TableRow({ children: [new TableCell({ columnSpan: b.head.length, width: { size: CW, type: WidthType.DXA }, children: paras(b.empty || 'Sin datos.', { color: MUTED }) })] })];
       return new Table({ width: { size: CW, type: WidthType.DXA }, columnWidths: cols, rows: [head, ...rows], borders: { top: border, bottom: border, left: border, right: border, insideHorizontal: border, insideVertical: border } });
     };
-    const kv = (b) => {
-      const c0 = Math.round(CW * 0.3), cols = [c0, CW - c0];
+    const kv = (rows, w0 = 0.3) => {
+      const c0 = Math.round(CW * w0), cols = [c0, CW - c0];
       return new Table({ width: { size: CW, type: WidthType.DXA }, columnWidths: cols, borders: { top: none, bottom: none, left: none, right: none, insideVertical: none, insideHorizontal: border },
-        rows: b.rows.map(([k, v]) => new TableRow({ children: [new TableCell({ width: { size: cols[0], type: WidthType.DXA }, children: paras(k, { color: MUTED }) }), new TableCell({ width: { size: cols[1], type: WidthType.DXA }, children: paras(v) })] })) });
+        rows: rows.map(([k, v]) => new TableRow({ children: [new TableCell({ width: { size: cols[0], type: WidthType.DXA }, children: paras(k, { color: MUTED }) }), new TableCell({ width: { size: cols[1], type: WidthType.DXA }, children: paras(v) })] })) });
     };
-    const gap = () => new Paragraph({ spacing: { after: 120 }, children: [] });
-    const children = [];
+    const gap = (after = 120) => new Paragraph({ spacing: { after }, children: [] });
+    const band = (fill, h = 120) => new Paragraph({ shading: { type: ShadingType.CLEAR, color: 'auto', fill }, spacing: { before: 0, after: 0, line: h, lineRule: 'exact' }, children: [new TextRun({ text: ' ', size: 2 })] });
+
+    // ---------- Membrete superior e inferior ----------
+    const hcols = [Math.round(CW * 0.26), Math.round(CW * 0.48), CW - Math.round(CW * 0.26) - Math.round(CW * 0.48)];
+    const smallRun = (text, o = {}) => new TextRun({ text, size: o.size || 14, bold: !!o.bold, color: o.color || MUTED });
+    const header = new Header({ children: [
+      new Table({ width: { size: CW, type: WidthType.DXA }, columnWidths: hcols, borders: { ...noBorders, bottom: { style: BorderStyle.SINGLE, size: 8, color: GREEN } },
+        rows: [new TableRow({ children: [
+          new TableCell({ width: { size: hcols[0], type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER, children: [
+            new Paragraph({ children: [new TextRun({ text: iss.company || '', bold: true, size: 26, color: GREEN })] }),
+            new Paragraph({ children: [smallRun(tagline)] })] }),
+          new TableCell({ width: { size: hcols[1], type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER, children: [
+            new Paragraph({ alignment: AlignmentType.CENTER, children: [smallRun(meta.title || '', { bold: true, color: '1B2420', size: 15 })] }),
+            new Paragraph({ alignment: AlignmentType.CENTER, children: [smallRun(`${meta.study || ''} · ${meta.client || ''}`)] })] }),
+          new TableCell({ width: { size: hcols[2], type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER, children: [
+            new Paragraph({ alignment: AlignmentType.RIGHT, children: [smallRun('Código: ', { bold: true }), smallRun(meta.code || '')] }),
+            new Paragraph({ alignment: AlignmentType.RIGHT, children: [smallRun('Versión: ', { bold: true }), smallRun(meta.versionLabel || '', { color: meta.draft ? '9A6400' : MUTED, bold: !!meta.draft })] }),
+            new Paragraph({ alignment: AlignmentType.RIGHT, children: [smallRun('Fecha: ', { bold: true }), smallRun(meta.date || '')] })] }),
+        ] })] }),
+      new Paragraph({ spacing: { after: 60 }, children: [] }),
+    ] });
+    const fcols = [Math.round(CW * 0.4), Math.round(CW * 0.2), CW - Math.round(CW * 0.4) - Math.round(CW * 0.2)];
+    const footer = new Footer({ children: [
+      new Table({ width: { size: CW, type: WidthType.DXA }, columnWidths: fcols, borders: { ...noBorders, top: { style: BorderStyle.SINGLE, size: 6, color: LINE } },
+        rows: [new TableRow({ children: [
+          new TableCell({ width: { size: fcols[0], type: WidthType.DXA }, children: [
+            new Paragraph({ children: [smallRun(iss.company || '', { bold: true, color: GREEN })] }),
+            new Paragraph({ children: [smallRun(`Elaboró: ${[iss.name, iss.license, iss.registry].filter(Boolean).join(' · ')}`)] })] }),
+          new TableCell({ width: { size: fcols[1], type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER, children: [
+            new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ size: 16, color: '1B2420', bold: true, children: ['Página ', PageNumber.CURRENT, ' de ', PageNumber.TOTAL_PAGES] })] })] }),
+          new TableCell({ width: { size: fcols[2], type: WidthType.DXA }, children: [
+            new Paragraph({ alignment: AlignmentType.RIGHT, children: [smallRun(`Confidencial · Preparado para ${meta.client || ''}`)] }),
+            new Paragraph({ alignment: AlignmentType.RIGHT, children: [smallRun('Copia impresa no controlada')] })] }),
+        ] })] }),
+    ] });
+    const emptyHeader = new Header({ children: [new Paragraph({ children: [] })] });
+    const emptyFooter = new Footer({ children: [new Paragraph({ children: [] })] });
+
+    // ---------- Portadas ----------
+    const coverChildren = (m) => [
+      band(GREEN, 360), gap(600),
+      new Paragraph({ children: [new TextRun({ text: iss.company || '', bold: true, size: 44, color: GREEN })] }),
+      new Paragraph({ spacing: { after: 1400 }, children: [new TextRun({ text: tagline, size: 22, color: MUTED })] }),
+      new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: (m.title || '').toUpperCase(), bold: true, size: 20, color: GREEN, characterSpacing: 30 })] }),
+      new Paragraph({ spacing: { after: 200 }, children: [new TextRun({ text: m.study || '', bold: true, size: 56, color: '1B2420' })] }),
+      new Paragraph({ spacing: { after: 600 }, children: [new TextRun({ text: m.client || '', size: 36, color: DARK })] }),
+      ...(m.draft ? [new Paragraph({ spacing: { after: 300 }, shading: { type: ShadingType.CLEAR, color: 'auto', fill: 'FFF4DC' }, children: [new TextRun({ text: 'BORRADOR — no apto para comunicación externa', bold: true, color: '7A4F00' })] })] : []),
+      kv([['Código del documento', m.code], ['Versión', m.versionLabel], ['Fecha de emisión', m.date], ['Elaborado por', [iss.name, [iss.title, iss.license, iss.registry].filter(Boolean).join(' · '), iss.company].filter(Boolean).join('\n')], ['Normas de referencia', m.description]], 0.32),
+      gap(1600), band(GREEN, 120),
+    ];
+    const backChildren = (m) => [
+      gap(4200),
+      new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: iss.company || '', bold: true, size: 56, color: GREEN })] }),
+      new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 400 }, children: [new TextRun({ text: tagline, size: 22, color: MUTED })] }),
+      new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: [iss.name, iss.title].filter(Boolean).join(' · '), size: 22 })] }),
+      new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: [iss.license, iss.registry].filter(Boolean).join(' · '), size: 20, color: MUTED })] }),
+      new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 200 }, children: [new TextRun({ text: [iss.email, iss.phone, iss.web].filter(Boolean).join('   ·   '), size: 18, color: MUTED })] }),
+      ...(iss.address ? [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: iss.address, size: 18, color: MUTED })] })] : []),
+      gap(3000), band(GREEN, 120),
+      new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 160 }, children: [new TextRun({ text: `Documento ${m.code} · ${m.versionLabel} · ${m.date}. Elaborado para uso de ${String(m.client || '').replace(/\.$/, '')}. Su reproducción total o parcial requiere autorización del cliente y del emisor.`, size: 15, color: MUTED })] }),
+    ];
+
+    // ---------- Cuerpo ----------
+    const sections = [];
+    let cur = null;
+    const startSection = (kind) => { cur = { kind, children: [] }; sections.push(cur); };
     blocks.forEach((b) => {
+      if (b.t === 'section') { startSection(b.kind); return; }
+      if (!cur) startSection('body');
+      const ch = cur.children;
       switch (b.t) {
-        case 'eyebrow': children.push(new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: b.text.toUpperCase(), bold: true, color: GREEN, size: 17, characterSpacing: 20 })] })); break;
-        case 'h1': children.push(new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(b.text)] })); break;
-        case 'h2': children.push(new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(b.text)] })); break;
-        case 'h3': children.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun(b.text)] })); break;
-        case 'p': children.push(new Paragraph({ spacing: { after: 120 }, children: b.runs.map((r) => new TextRun({ text: r.text, bold: !!r.b, color: b.muted ? MUTED : undefined, size: b.muted ? 18 : undefined })) })); break;
-        case 'alert': children.push(new Paragraph({ spacing: { before: 120, after: 160 }, shading: { type: ShadingType.CLEAR, color: 'auto', fill: 'FFF4DC' }, border: { left: { style: BorderStyle.SINGLE, size: 18, color: '9A6400', space: 6 } }, children: [new TextRun({ text: b.text, bold: true, color: '7A4F00' })] })); break;
-        case 'kv': children.push(kv(b), gap()); break;
-        case 'table': children.push(table(b), gap()); break;
-        case 'sign': children.push(new Paragraph({ spacing: { before: 720 }, children: [new TextRun('______________________________')] }), new Paragraph({ children: [new TextRun(b.lines[0])] }), new Paragraph({ children: [new TextRun({ text: b.lines[1], color: MUTED })] })); break;
+        case 'cover': ch.push(...coverChildren(b.meta)); break;
+        case 'backcover': ch.push(...backChildren(b.meta)); break;
+        case 'toc': ch.push(new Paragraph({ spacing: { before: 120, after: 240 }, border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: LINE, space: 4 } }, children: [new TextRun({ text: 'Índice', bold: true, size: 28, color: GREEN })] }), new TableOfContents('Índice', { hyperlink: true, headingStyleRange: '1-1' }),
+          new Paragraph({ spacing: { before: 200 }, children: [new TextRun({ text: 'Si el índice aparece vacío, hacé clic derecho sobre él y elegí "Actualizar campos".', size: 15, color: MUTED, italics: true })] })); break;
+        case 'pagebreak': ch.push(new Paragraph({ children: [new PageBreak()] })); break;
+        case 'eyebrow': ch.push(new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: b.text.toUpperCase(), bold: true, color: GREEN, size: 17, characterSpacing: 20 })] })); break;
+        case 'h1': ch.push(new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(b.text)] })); break;
+        case 'h2': ch.push(new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(b.text)] })); break;
+        case 'h3': ch.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun(b.text)] })); break;
+        case 'p': ch.push(new Paragraph({ spacing: { after: 120 }, children: b.runs.map((r) => new TextRun({ text: r.text, bold: !!r.b, color: b.muted ? MUTED : undefined, size: b.muted ? 18 : undefined })) })); break;
+        case 'alert': ch.push(new Paragraph({ spacing: { before: 120, after: 160 }, shading: { type: ShadingType.CLEAR, color: 'auto', fill: 'FFF4DC' }, border: { left: { style: BorderStyle.SINGLE, size: 18, color: '9A6400', space: 6 } }, children: [new TextRun({ text: b.text, bold: true, color: '7A4F00' })] })); break;
+        case 'kv': ch.push(kv(b.rows), gap()); break;
+        case 'table': ch.push(table(b), gap()); break;
+        case 'sign': ch.push(new Paragraph({ spacing: { before: 720 }, children: [new TextRun('______________________________')] }), new Paragraph({ children: [new TextRun(b.lines[0])] }), ...String(b.lines[1] || '').split('\n').map((l) => new Paragraph({ children: [new TextRun({ text: l, color: MUTED })] }))); break;
         default: break;
       }
     });
+    const pageProps = { page: { size: { width: PAGE_W, height: PAGE_H }, margin: { top: 1700, bottom: 1400, left: MARGIN, right: MARGIN, header: 500, footer: 450 } } };
+    const coverProps = { page: { size: { width: PAGE_W, height: PAGE_H }, margin: { top: 0, bottom: 800, left: MARGIN, right: MARGIN, header: 0, footer: 0 } } };
     const doc = new Document({
-      creator: 'Huella de Carbono', title: meta.title, description: meta.description,
+      creator: iss.company || 'Huella de Carbono', title: `${meta.title} — ${meta.client}`, description: meta.description,
+      features: { updateFields: true },
       styles: { default: {
         document: { run: { font: 'Calibri', size: 21 }, paragraph: { spacing: { line: 276 } } },
         title: { run: { font: 'Calibri', size: 40, bold: true, color: '1B2420' }, paragraph: { spacing: { after: 120 } } },
         heading1: { run: { font: 'Calibri', size: 28, bold: true, color: GREEN }, paragraph: { spacing: { before: 360, after: 140 }, border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: LINE, space: 4 } } } },
         heading2: { run: { font: 'Calibri', size: 23, bold: true, color: '1B2420' }, paragraph: { spacing: { before: 240, after: 100 } } },
       } },
-      sections: [{
-        properties: { page: { size: { width: PAGE_W, height: 16838 }, margin: { top: MARGIN, bottom: MARGIN, left: MARGIN, right: MARGIN } } },
-        headers: { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: meta.header, size: 16, color: meta.draft ? '9A6400' : MUTED, bold: !!meta.draft })] })] }) },
-        footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ size: 16, color: MUTED, children: ['Página ', PageNumber.CURRENT, ' de ', PageNumber.TOTAL_PAGES] })] })] }) },
-        children,
-      }],
+      sections: sections.map((s) => (s.kind === 'body'
+        ? { properties: pageProps, headers: { default: header }, footers: { default: footer }, children: s.children }
+        : { properties: coverProps, headers: { default: emptyHeader }, footers: { default: emptyFooter }, children: s.children })),
     });
     return Packer.toBlob(doc);
   }
 
-  return { model, toHtml, toDocxBlob, loadDocx };
+  return { model, toHtml, toDocxBlob, loadDocx, docMeta };
 })();

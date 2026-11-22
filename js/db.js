@@ -49,6 +49,14 @@ window.DB = (function () {
   const profile = {
     async get() { const s = await auth.session(); return unwrap(await sb.from('profiles').select('*').eq('id', s.user.id).maybeSingle()); },
     async update(p) { const s = await auth.session(); return unwrap(await sb.from('profiles').upsert({ id: s.user.id, ...p }).select().single()); },
+    // Datos del emisor para los informes (membrete, portada y hoja de certificaciones).
+    // Se guardan en los metadatos del usuario de Supabase Auth: no requieren columnas nuevas.
+    async getIssuer() {
+      const { data, error } = await sb.auth.getUser();
+      if (error) throw new Error(translate(error.message));
+      return (data.user && data.user.user_metadata && data.user.user_metadata.issuer) || null;
+    },
+    async setIssuer(issuer) { return unwrap(await sb.auth.updateUser({ data: { issuer } })); },
     async keyStatus() { const rows = unwrap(await sb.rpc('climatiq_key_status')); return rows && rows[0] ? rows[0] : { has_key: false }; },
     async setKey(key) { return unwrap(await sb.rpc('set_climatiq_key', { p_key: key })); },
     async deleteKey() { return unwrap(await sb.rpc('delete_climatiq_key')); },

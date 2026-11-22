@@ -174,7 +174,7 @@
       if (r.name === 'cliente') await loadClient(r.a, true);
       if (r.name === 'huella') await loadFootprint(r.a);
       if (r.name === 'cuenta') await loadAccount();
-      if (r.name === 'cuenta') ui.form = {};
+      if (r.name === 'cuenta') { ui.form = {}; ui.issuer = null; }
       if (r.name === 'cliente' && r.b === 'datos') ui.form = { ...state.client };
       if (r.name === 'huella' && state.fp && ui.lastFp !== state.fp.id) { ui.lastFp = state.fp.id; ui.groupFilter = ''; }
     } catch (e) {
@@ -206,7 +206,9 @@
       ui.open = {};
     }
   }
+  async function loadIssuer() { state.issuer = await DB.profile.getIssuer().catch(() => null); }
   async function loadAccount() {
+    await loadIssuer();
     [state.profile, state.keyStatus] = await Promise.all([DB.profile.get(), DB.profile.keyStatus()]);
   }
   function migrateProject(data, type, year) {
@@ -651,6 +653,7 @@
     const k = state.keyStatus || {};
     const pr = state.profile || {};
     if (!ui.form.__account) ui.form = { __account: true, full_name: pr.full_name || '', company: pr.company || '', key: '' };
+    if (!ui.issuer) ui.issuer = { ...(state.issuer || { company: pr.company || '', name: pr.full_name || '' }) };
     return pageHead('Cuenta', 'Mi cuenta', esc(state.session.user.email)) + `
       <div class="grid two">
         <div class="card">
@@ -670,6 +673,30 @@
           <div style="margin-top:12px">${field('Empresa o estudio', 'ui.form.company')}</div>
           <div class="row" style="margin-top:12px"><button class="btn" data-action="save-profile">Guardar perfil</button></div>
         </div>
+      </div>
+      <div class="card">
+        <h2>Datos del emisor de los informes</h2>
+        <p class="muted small">Aparecen en la portada, el membrete superior e inferior de cada página, la hoja de datos y certificaciones y la contraportada de todos tus informes.</p>
+        <div class="grid">
+          ${field('Empresa emisora', 'ui.issuer.company', { placeholder: 'CSPM' })}
+          ${field('Razón social (opcional)', 'ui.issuer.legalName')}
+          ${field('Prefijo del código de documento', 'ui.issuer.prefix', { placeholder: 'CSPM', help: 'Ej.: CSPM-HC-ORG-2025-RS' })}
+        </div>
+        <div class="grid" style="margin-top:12px">
+          ${field('Profesional responsable', 'ui.issuer.name', { placeholder: 'Nombre y apellido' })}
+          ${field('Título', 'ui.issuer.title', { placeholder: 'Ing. Electromecánico' })}
+          ${field('Matrícula profesional', 'ui.issuer.license', { placeholder: 'MAT. 0000 CPIE' })}
+          ${field('Registro de consultor ambiental', 'ui.issuer.registry', { placeholder: 'RCA N° 000' })}
+          ${field('Función', 'ui.issuer.role', { placeholder: 'Consultor Ambiental' })}
+        </div>
+        <div class="grid" style="margin-top:12px">
+          ${field('Email', 'ui.issuer.email', { type: 'email' })}
+          ${field('Teléfono', 'ui.issuer.phone')}
+          ${field('Sitio web', 'ui.issuer.web')}
+          ${field('Domicilio', 'ui.issuer.address')}
+        </div>
+        <div style="margin-top:12px">${field('Certificaciones, habilitaciones y formación (una por línea)', 'ui.issuer.certifications', { type: 'textarea', placeholder: 'Ej.: Bootcamp en Huella de Carbono 2026 — EcoEtika\nRegistro de consultores ambientales…' })}</div>
+        <div class="row" style="margin-top:12px"><button class="btn" data-action="save-issuer">Guardar datos del emisor</button></div>
       </div>
       <div class="grid two">
         <div class="card">
@@ -1295,8 +1322,9 @@
   // ---------------- Paso: informe ----------------
   function reportCtx(draft, version) {
     const t = C.compute(project, state.lib);
-    return { project, client: state.client, lib: state.lib, t, settings, draft, version };
+    return { project, client: state.client, lib: state.lib, t, settings, draft, version, issuer: state.issuer, history: versionsHistory(), issuedAt: !draft && version && state.versions[0] ? state.versions[0].created_at : new Date().toISOString() };
   }
+  const versionsHistory = () => (state.versions || []).map((v) => ({ version: v.version, date: v.created_at, note: v.note, total_kg: v.totals ? v.totals.total_kg : null }));
   function emitBlockers(t) {
     const out = [];
     if (t.completeness < 1) out.push(`Completitud ${fmtN(t.completeness * 100, 0)}%: faltan fuentes por decidir o calcular.`);
@@ -1323,8 +1351,10 @@
       ${state.versions.length ? `<div class="card no-print"><h3>Versiones emitidas</h3><table><thead><tr><th>Versión</th><th>Fecha</th><th class="num">Total</th><th></th></tr></thead><tbody>
         ${state.versions.map((v) => `<tr><td>v${v.version}</td><td>${fmtDate(v.created_at)}</td><td class="num">${v.totals ? fmtK(v.totals.total_kg) + ' kgCO₂e' : '—'}</td><td class="num"><button class="btn ghost small" data-action="download-version" data-id="${v.id}">Descargar Word</button></td></tr>`).join('')}
       </tbody></table></div>` : ''}
+      ${!state.issuer || !state.issuer.company ? '<div class="callout warn no-print"><p>Completá los <strong>datos del emisor</strong> (empresa, profesional, matrícula y certificaciones) en <a href="#/cuenta">Mi cuenta</a>: se usan en la portada, el membrete y la hoja de certificaciones.</p></div>' : ''}
       <div class="card no-print"><h3>Textos del informe (opcional)</h3><p class="muted small">Si los dejás vacíos, la app redacta la introducción y las conclusiones con los datos del estudio. Separá los párrafos con una línea en blanco.</p>
-        <div class="grid two">${field('Introducción y contexto', 'p.report.intro', { type: 'textarea', placeholder: 'Texto automático' })}${field('Conclusiones y recomendaciones', 'p.report.conclusions', { type: 'textarea', placeholder: 'Texto automático' })}</div></div>
+        <div class="grid two">${field('Introducción y contexto', 'p.report.intro', { type: 'textarea', placeholder: 'Texto automático' })}${field('Conclusiones y recomendaciones', 'p.report.conclusions', { type: 'textarea', placeholder: 'Texto automático' })}</div>
+        <div class="grid two" style="margin-top:12px">${field('Revisado por', 'p.report.reviewer', { placeholder: 'Nombre y cargo' })}${field('Aprobado por (cliente)', 'p.report.approver', { placeholder: 'Nombre y cargo del cliente' })}</div></div>
       <article class="report">${R.toHtml(blocks)}</article>`;
   }
 
@@ -1336,7 +1366,7 @@
         const v = fromSnapshot;
         const snap = v.data;
         const t = C.compute(snap.project, snap.lib);
-        ctx = { project: snap.project, client: snap.client, lib: snap.lib, t, settings: snap.settings, draft: false, version: v.version };
+        ctx = { project: snap.project, client: snap.client, lib: snap.lib, t, settings: snap.settings, draft: false, version: v.version, issuer: snap.issuer || state.issuer, history: snap.history || [{ version: v.version, date: v.created_at, note: v.note, total_kg: t.total }], issuedAt: v.created_at };
         version = v.version;
       } else {
         const t = C.compute(project, state.lib);
@@ -1346,10 +1376,7 @@
         version = draft ? null : last;
       }
       const blocks = R.model(ctx);
-      const blob = await R.toDocxBlob(blocks, {
-        title: `${S.FOOTPRINT_TYPES[ctx.project.type].name} — ${ctx.client.name}`, description: S.FOOTPRINT_TYPES[ctx.project.type].norms,
-        header: `${ctx.client.name} · ${state.fp.name}${ctx.draft ? ' · BORRADOR' : version ? ' · v' + version : ''}`, draft: ctx.draft,
-      });
+      const blob = await R.toDocxBlob(blocks);
       download(`${slug(ctx.client.name)}-${slug(state.fp.name)}${ctx.draft ? '-BORRADOR' : version ? '-v' + version : ''}.docx`, blob);
       audit('informe_descargado', { borrador: !!ctx.draft, version });
       toast(ctx.draft ? 'Word descargado como BORRADOR.' : 'Informe Word descargado.');
@@ -1363,13 +1390,16 @@
     // Evita que un guardado automático pendiente se ejecute después de emitir y la devuelva a borrador
     clearTimeout(saveTimer);
     const nextV = (state.versions[0] ? state.versions[0].version : 0) + 1;
-    if (!confirm(`Vas a emitir la versión ${nextV} de "${state.fp.name}". Se guarda una copia inmutable con los datos, los factores y los resultados actuales. ¿Continuar?`)) return;
+    const note = prompt(`Vas a emitir la versión ${nextV} de "${state.fp.name}". Se guarda una copia inmutable con los datos, los factores y los resultados actuales.
+
+Descripción de esta versión (aparece en el control de versiones):`, nextV === 1 ? 'Emisión inicial' : 'Actualización de datos');
+    if (note === null) return;
     const usedIds = new Set(project.sources.map((s) => s.libraryFactorId).filter(Boolean));
     (project.scenarios || []).forEach((sc) => (sc.adjustments || []).forEach((a) => a.factorId && usedIds.add(a.factorId)));
-    const snapshot = { project: JSON.parse(JSON.stringify(project)), lib: state.lib.filter((f) => usedIds.has(f.id)), client: state.client, settings: { ...settings } };
+    const snapshot = { project: JSON.parse(JSON.stringify(project)), lib: state.lib.filter((f) => usedIds.has(f.id)), client: state.client, settings: { ...settings }, issuer: state.issuer, history: [...versionsHistory(), { version: nextV, date: new Date().toISOString(), note, total_kg: t.total }] };
     const totals = { total_kg: t.total, completeness: t.completeness, s1: t.s1, s2loc: t.s2loc, s2mkt: t.s2mkt, s3: t.s3, perUnit: t.perUnit ?? null, perAttendee: t.perAttendee ?? null, uncertainty: t.uncertainty };
     try {
-      const v = await DB.footprints.addVersion({ footprint_id: state.fp.id, version: nextV, data: snapshot, totals });
+      const v = await DB.footprints.addVersion({ footprint_id: state.fp.id, version: nextV, data: snapshot, totals, note: note || null });
       await DB.footprints.update(state.fp.id, { status: 'emitido', total_kg: t.total, completeness: t.completeness, data: project });
       state.fp.status = 'emitido';
       state.versions = await DB.footprints.versions(state.fp.id);
@@ -1524,7 +1554,12 @@
   function buildProjectFromSpec(spec, codeMap, lib, profile) {
     const org = spec.type === 'organizacion';
     const p = newProjectData(spec.type, spec.year, { name: spec.name });
-    Object.assign(p.purpose, spec.purpose, { responsible: (profile && profile.full_name) || '', scopeNotes: spec.header.limits, reportingUnit: spec.header.unit });
+    const iss = state.issuer || {};
+    Object.assign(p.purpose, spec.purpose, {
+      responsible: iss.name || (profile && profile.full_name) || '',
+      responsibleRole: [iss.title, iss.license, iss.registry].filter(Boolean).join(' · '),
+      scopeNotes: spec.header.limits, reportingUnit: spec.header.unit,
+    });
     if (org) {
       p.consolidation = spec.consolidation;
       p.groups = [{ id: uid(), name: spec.groupName, type: 'plant', region: 'AR', address: '', province: '', equity: 100, control: true }];
@@ -1802,6 +1837,13 @@
         const r = await API.search({ query: 'electricity', results_per_page: 1 });
         show(`<div class="callout"><p>✓ Conexión correcta: ${fmtN(r.total_results, 0)} factores para "electricity" (versión ${esc(settings.dataVersion)}).</p></div>`);
       } catch (e) { show(`<div class="callout danger"><p>${esc(e.message)}</p></div>`); }
+    },
+    async 'save-issuer'() {
+      const i = ui.issuer || {};
+      const clean = {};
+      ['company', 'legalName', 'prefix', 'name', 'title', 'license', 'registry', 'role', 'email', 'phone', 'web', 'address', 'certifications'].forEach((k) => { clean[k] = String(i[k] || '').trim(); });
+      if (!clean.company || !clean.name) return toast('Completá al menos la empresa emisora y el profesional responsable.', true);
+      try { await DB.profile.setIssuer(clean); state.issuer = clean; toast('Datos del emisor guardados.'); } catch (e) { toast(e.message, true); }
     },
     async 'save-profile'() {
       try { state.profile = await DB.profile.update({ full_name: ui.form.full_name, company: ui.form.company }); toast('Perfil guardado.'); } catch (e) { toast(e.message, true); }
@@ -2197,10 +2239,11 @@
         if (event === 'SIGNED_OUT') { state.clients = null; state.client = null; state.fp = null; project = null; go('#/ingresar'); return; }
         if (event === 'SIGNED_IN' && !was) {
           state.keyStatus = await DB.profile.keyStatus().catch(() => null);
+          await loadIssuer();
           if (AUTH_ROUTES.includes(parseRoute().name) && parseRoute().name !== 'nueva-clave') go('#/clientes');
         }
       });
-      if (state.session) state.keyStatus = await DB.profile.keyStatus().catch(() => null);
+      if (state.session) { state.keyStatus = await DB.profile.keyStatus().catch(() => null); await loadIssuer(); }
     } catch (e) {
       state.configError = e.message;
     }
