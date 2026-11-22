@@ -345,8 +345,14 @@
     if (inFootprint) renderStepsNav(r.b || 'datos'); else nav.innerHTML = '';
     nav.classList.toggle('open', ui.navOpen);
     renderModal();
+    syncTopbarHeight();
   }
 
+  function syncTopbarHeight() {
+    const top = document.getElementById('topbar');
+    if (top) document.documentElement.style.setProperty('--topbar-h', top.offsetHeight + 'px');
+  }
+  window.addEventListener('resize', syncTopbarHeight);
   function renderTopbar(r) {
     const top = document.getElementById('topbar');
     const logged = !!state.session;
@@ -1231,13 +1237,13 @@
         const r = C.scenarioResult(p, state.lib, sc, t);
         return `<div class="card">
           <div class="grid two">${field('Nombre del escenario', `p.scenarios.${i}.name`)}${field('Descripción y supuestos', `p.scenarios.${i}.description`)}</div>
-          <table style="margin-top:12px"><thead><tr><th>Fuente</th><th>Cambio del dato (%)</th><th>Factor alternativo (biblioteca)</th><th></th></tr></thead><tbody>
+          <div class="table-wrap" style="margin-top:12px"><table class="stack-sm"><thead><tr><th>Fuente</th><th>Cambio del dato (%)</th><th>Factor alternativo (biblioteca)</th><th></th></tr></thead><tbody>
             ${(sc.adjustments || []).map((a, j) => `<tr>
-              <td>${field('', `p.scenarios.${i}.adjustments.${j}.sourceId`, { type: 'select', rerender: true, options: srcOpts })}</td>
-              <td>${field('', `p.scenarios.${i}.adjustments.${j}.qtyPct`, { type: 'number', step: 'any', placeholder: 'Ej. -40' })}</td>
-              <td>${field('', `p.scenarios.${i}.adjustments.${j}.factorId`, { type: 'select', rerender: true, options: facOpts })}</td>
-              <td><button class="icon-btn" data-action="remove-adjustment" data-i="${i}" data-j="${j}" title="Quitar">×</button></td></tr>`).join('')}
-          </tbody></table>
+              <td data-label="Fuente">${field('', `p.scenarios.${i}.adjustments.${j}.sourceId`, { type: 'select', rerender: true, options: srcOpts })}</td>
+              <td data-label="Cambio del dato (%)">${field('', `p.scenarios.${i}.adjustments.${j}.qtyPct`, { type: 'number', step: 'any', placeholder: 'Ej. -40' })}</td>
+              <td data-label="Factor alternativo (biblioteca)">${field('', `p.scenarios.${i}.adjustments.${j}.factorId`, { type: 'select', rerender: true, options: facOpts })}</td>
+              <td class="stack-del"><button class="icon-btn" data-action="remove-adjustment" data-i="${i}" data-j="${j}" title="Quitar">×</button></td></tr>`).join('')}
+          </tbody></table></div>
           <div class="row" style="margin-top:10px"><button class="btn ghost small" data-action="add-adjustment" data-i="${i}">+ Agregar cambio</button><span class="grow"></span>
             <span class="calc-preview">Escenario: <strong>${fmtK(r.total)} kgCO₂e</strong> · reducción <strong>${fmtK(r.reduction)} kg (${fmtN(r.reductionPct, 1)}%)</strong>${num(p.event.attendees) > 0 ? ` · ${fmtK(r.total / num(p.event.attendees), 2)} kg/asistente` : ''}</span>
             <button class="btn danger small" data-action="remove-scenario" data-i="${i}">Eliminar</button></div>
@@ -1250,14 +1256,14 @@
   function renderGestion() {
     const statusOpts = [['', 'Sin evaluar'], ['Cumple', 'Cumple'], ['Parcial', 'Parcial'], ['Sin evidencia', 'Sin evidencia'], ['No cumple', 'No cumple'], ['No aplica', 'No aplica']];
     return stepHead(stepNum('gestion'), 'Gestión sostenible del evento (ISO 20121)', 'Evaluación cualitativa de temas ambientales, sociales y de organización. <strong>No genera tCO₂e</strong> ni sustituye la cuantificación de GEI.') + `
-      <div class="card"><div class="table-wrap"><table><thead><tr><th>Aspecto y pregunta</th><th>Evidencia esperada</th><th>Estado</th><th>Responsable</th><th>Mejora propuesta</th><th></th></tr></thead><tbody>
+      <div class="card"><div class="table-wrap"><table class="stack-sm"><thead><tr><th>Aspecto y pregunta</th><th>Evidencia esperada</th><th>Estado</th><th>Responsable</th><th>Mejora propuesta</th><th></th></tr></thead><tbody>
         ${project.iso20121.map((a, i) => `<tr>
-          <td style="min-width:220px">${field('', `p.iso20121.${i}.aspect`)}${field('', `p.iso20121.${i}.question`)}</td>
-          <td>${field('', `p.iso20121.${i}.evidence`)}</td>
-          <td style="min-width:120px">${field('', `p.iso20121.${i}.status`, { type: 'select', rerender: true, options: statusOpts })}</td>
-          <td>${field('', `p.iso20121.${i}.responsible`)}</td>
-          <td style="min-width:200px">${field('', `p.iso20121.${i}.improvement`, { type: 'textarea' })}</td>
-          <td><button class="icon-btn" data-action="remove-iso" data-i="${i}" title="Quitar">×</button></td></tr>`).join('')}
+          <td data-label="Aspecto y pregunta" style="min-width:220px">${field('', `p.iso20121.${i}.aspect`)}${field('', `p.iso20121.${i}.question`)}</td>
+          <td data-label="Evidencia esperada">${field('', `p.iso20121.${i}.evidence`)}</td>
+          <td data-label="Estado" style="min-width:120px">${field('', `p.iso20121.${i}.status`, { type: 'select', rerender: true, options: statusOpts })}</td>
+          <td data-label="Responsable">${field('', `p.iso20121.${i}.responsible`)}</td>
+          <td data-label="Mejora propuesta" style="min-width:200px">${field('', `p.iso20121.${i}.improvement`, { type: 'textarea' })}</td>
+          <td class="stack-del"><button class="icon-btn" data-action="remove-iso" data-i="${i}" title="Quitar">×</button></td></tr>`).join('')}
       </tbody></table></div>
       <button class="btn ghost small" data-action="add-iso" style="margin-top:10px">+ Agregar aspecto</button></div>`;
   }
@@ -1270,14 +1276,14 @@
       ${t.isPartial ? partialBanner(t) : ''}
       <div class="row" style="margin-bottom:12px"><span class="grow muted">Base: <strong>${fmtK(t.total)} kgCO₂e</strong> por lote${t.perUnit != null ? ` · ${fmtK(t.perUnit, 4)} kg/unidad` : ''}</span><button class="btn" data-action="add-sensitivity">+ Agregar análisis</button></div>
       ${!(p.sensitivity || []).length ? '<div class="card empty">Sin análisis. Empezá por la fuente que más pesa.</div>' : `
-      <div class="card table-wrap"><table><thead><tr><th>Fuente</th><th>Variación del factor (%)</th><th class="num">Δ kgCO₂e</th><th class="num">Nuevo total</th><th class="num">Δ %</th><th class="num">Nuevo kg/unidad</th><th></th></tr></thead><tbody>
+      <div class="card table-wrap"><table class="stack-sm"><thead><tr><th>Fuente</th><th>Variación del factor (%)</th><th class="num">Δ kgCO₂e</th><th class="num">Nuevo total</th><th class="num">Δ %</th><th class="num">Nuevo kg/unidad</th><th></th></tr></thead><tbody>
         ${p.sensitivity.map((row, i) => {
           const r = C.sensitivityResult(p, state.lib, row, t);
-          return `<tr><td style="min-width:240px">${field('', `p.sensitivity.${i}.sourceId`, { type: 'select', rerender: true, options: srcOpts })}</td>
-            <td>${field('', `p.sensitivity.${i}.pct`, { type: 'number', step: 'any' })}</td>
-            <td class="num">${r.found ? fmtK(r.delta) : '—'}</td><td class="num">${r.found ? fmtK(r.total) : '—'}</td><td class="num">${r.found ? fmtN(r.deltaPct, 2) + '%' : '—'}</td>
-            <td class="num">${r.found && num(p.product.lotSize) > 0 ? fmtK(r.total / num(p.product.lotSize), 4) : '—'}</td>
-            <td><button class="icon-btn" data-action="remove-sensitivity" data-i="${i}">×</button></td></tr>`;
+          return `<tr><td data-label="Fuente" style="min-width:240px">${field('', `p.sensitivity.${i}.sourceId`, { type: 'select', rerender: true, options: srcOpts })}</td>
+            <td data-label="Variación del factor (%)">${field('', `p.sensitivity.${i}.pct`, { type: 'number', step: 'any' })}</td>
+            <td class="num" data-label="Δ kgCO₂e">${r.found ? fmtK(r.delta) : '—'}</td><td class="num" data-label="Nuevo total">${r.found ? fmtK(r.total) : '—'}</td><td class="num" data-label="Δ %">${r.found ? fmtN(r.deltaPct, 2) + '%' : '—'}</td>
+            <td class="num" data-label="Nuevo kg/unidad">${r.found && num(p.product.lotSize) > 0 ? fmtK(r.total / num(p.product.lotSize), 4) : '—'}</td>
+            <td class="stack-del"><button class="icon-btn" data-action="remove-sensitivity" data-i="${i}">×</button></td></tr>`;
         }).join('')}
       </tbody></table></div>`}`;
   }
@@ -1468,15 +1474,15 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
         ${other.length ? `<details class="faq"><summary>Otras acciones posibles (${other.length})</summary><div class="table-wrap"><table><tbody>${other.map(sugRow).join('')}</tbody></table></div></details>` : ''}
       </div>
       <div class="card"><div class="card-head"><h2>Plan de acción</h2><button class="btn small ghost" data-action="add-action">+ Acción propia</button></div>
-        ${p.actions.length ? `<div class="table-wrap"><table class="plan"><thead><tr><th>Acción</th><th>Fuente</th><th>Reducción %</th><th>Esfuerzo</th><th>Plazo</th><th>Responsable</th><th></th></tr></thead><tbody>
+        ${p.actions.length ? `<div class="table-wrap"><table class="plan stack-sm"><thead><tr><th>Acción</th><th>Fuente</th><th>Reducción %</th><th>Esfuerzo</th><th>Plazo</th><th>Responsable</th><th></th></tr></thead><tbody>
           ${p.actions.map((a, i) => `<tr>
-            <td style="min-width:220px">${field('', `p.actions.${i}.title`)}${Insights.isQuick(a) ? '<span class="badge ok">quick win</span>' : ''}</td>
-            <td style="min-width:160px">${field('', `p.actions.${i}.sourceId`, { type: 'select', rerender: true, options: srcOpts })}</td>
-            <td style="width:110px">${field('', `p.actions.${i}.reductionPct`, { type: 'number', min: 0, step: 'any' })}<div class="muted small num">${fmtK(Insights.actionKg(t, a))} kg</div></td>
-            <td style="width:110px">${field('', `p.actions.${i}.effort`, { type: 'select', rerender: true, options: EFFORT_OPTS })}</td>
-            <td style="width:130px">${field('', `p.actions.${i}.term`, { type: 'select', rerender: true, options: TERM_OPTS })}</td>
-            <td style="min-width:120px">${field('', `p.actions.${i}.responsible`, { placeholder: 'Área' })}</td>
-            <td><button class="icon-btn" data-action="remove-action" data-i="${i}" title="Quitar">×</button></td></tr>`).join('')}
+            <td data-label="Acción" style="min-width:220px">${field('', `p.actions.${i}.title`)}${Insights.isQuick(a) ? '<span class="badge ok">quick win</span>' : ''}</td>
+            <td data-label="Fuente" style="min-width:160px">${field('', `p.actions.${i}.sourceId`, { type: 'select', rerender: true, options: srcOpts })}</td>
+            <td data-label="Reducción %" style="width:110px">${field('', `p.actions.${i}.reductionPct`, { type: 'number', min: 0, step: 'any' })}<div class="muted small num">${fmtK(Insights.actionKg(t, a))} kg</div></td>
+            <td data-label="Esfuerzo" style="width:110px">${field('', `p.actions.${i}.effort`, { type: 'select', rerender: true, options: EFFORT_OPTS })}</td>
+            <td data-label="Plazo" style="width:130px">${field('', `p.actions.${i}.term`, { type: 'select', rerender: true, options: TERM_OPTS })}</td>
+            <td data-label="Responsable" style="min-width:120px">${field('', `p.actions.${i}.responsible`, { placeholder: 'Área' })}</td>
+            <td class="stack-del"><button class="icon-btn" data-action="remove-action" data-i="${i}" title="Quitar">×</button></td></tr>`).join('')}
         </tbody></table></div>
         <div class="callout" style="margin-top:12px"><p>Potencial de reducción del plan: <strong>${fmtK(plan.kg)} kgCO₂e</strong> (${fmtN(plan.pct, 1)}% del total). Las reducciones sobre una misma fuente no superan el 100% de esa fuente.</p></div>`
         : '<div class="empty">Agregá quick wins o acciones propias para armar el plan.</div>'}
@@ -1989,6 +1995,7 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
   };
 
   document.addEventListener('click', (ev) => {
+    if (ui.navOpen && !ev.target.closest('#steps-nav, [data-action="toggle-nav"]')) { ui.navOpen = false; document.getElementById('steps-nav').classList.remove('open'); }
     const el = ev.target.closest('[data-action]');
     if (!el) return;
     if (el.tagName === 'BUTTON' || (el.tagName === 'A' && el.getAttribute('href') === '#')) ev.preventDefault();
