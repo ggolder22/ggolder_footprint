@@ -5,7 +5,9 @@ window.Report = (function () {
   const Un = window.Units;
   const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
   const fmtT = (kg, d = 2) => (num(kg) / 1000).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
-  const fmtK = (kg, d = 2) => num(kg).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  // kgCO2e: 3 decimales para valores chicos (huellas de producto), 2 para el resto
+  const fmtK = (kg, d) => { const dd = d != null ? d : (Math.abs(num(kg)) < 10 ? 3 : 2); return num(kg).toLocaleString('es-AR', { minimumFractionDigits: dd, maximumFractionDigits: dd }); };
+  const unidades = (n) => `${fmtN(n, 0)} ${num(n) === 1 ? 'unidad' : 'unidades'}`;
   const fmtN = (n, d = 2) => num(n).toLocaleString('es-AR', { maximumFractionDigits: d });
   const pct = (a, b) => (b > 0 ? (a / b) * 100 : 0);
   const d = (v) => (String(v ?? '').trim() ? String(v) : '—');
@@ -109,7 +111,7 @@ window.Report = (function () {
     } else if (p.type === 'evento') {
       b.para(`${d(p.event.name)} generó ${fmtK(t.total)} kgCO₂e (${fmtT(t.total, 3)} tCO₂e)${t.isPartial ? ', resultado parcial' : ''}${t.perAttendee != null ? `, equivalentes a ${fmtK(t.perAttendee, 2)} kgCO₂e por asistente (${fmtN(p.event.attendees, 0)} asistentes)` : ''}.`);
     } else {
-      b.para(`La huella de carbono de ${lower1(d(p.product.declaredUnit))} es de ${t.perUnit != null ? fmtK(t.perUnit, 4) : '—'} kgCO₂e${t.isPartial ? ' (resultado parcial)' : ''}, con un límite ${lower1(S.PRODUCT_BOUNDARIES[p.product.boundary] || '')}. El lote estudiado (${fmtN(p.product.lotSize, 0)} unidades) suma ${fmtK(t.total)} kgCO₂e.`);
+      b.para(`La huella de carbono de ${lower1(d(p.product.declaredUnit))} es de ${t.perUnit != null ? fmtK(t.perUnit, 4) : '—'} kgCO₂e${t.isPartial ? ' (resultado parcial)' : ''}, con un límite ${lower1(S.PRODUCT_BOUNDARIES[p.product.boundary] || '')}. El lote estudiado (${unidades(p.product.lotSize)}) suma ${fmtK(t.total)} kgCO₂e.`);
     }
     if (hs.hot.length) b.para(`${hs.hot.length === 1 ? 'Una fuente concentra' : `${hs.hot.length} de las ${hs.count} fuentes concentran`} el ${fmtN(hs.hotShare, 0)}% de las emisiones (puntos críticos o hotspots): ${joinNames(hs.hot.slice(0, 5).map((h) => lower1(h.row.s.description)))}.`);
     if (acts.length) b.para(`El plan de acción propone ${acts.length} medida${acts.length === 1 ? '' : 's'}${qw ? `, ${qw} de ellas de implementación rápida (quick wins)` : ''}, con un potencial de reducción estimado de ${fmtK(plan.kg)} kgCO₂e (${fmtN(plan.pct, 1)}% del total).`);
@@ -367,7 +369,7 @@ window.Report = (function () {
     b.h3('Indicadores clave');
     b.table(['Indicador', 'Valor'], [
       [`Huella por unidad declarada${t.isPartial ? ' — PARCIAL' : ''}`, t.perUnit != null ? `${fmtK(t.perUnit, 4)} kgCO₂e / ${d(pr.declaredUnit)}` : '—'],
-      [`Huella del lote estudiado (${fmtN(pr.lotSize, 0)} unidades)`, `${fmtK(t.total)} kgCO₂e`],
+      [`Huella del lote estudiado (${unidades(pr.lotSize)})`, `${fmtK(t.total)} kgCO₂e`],
       ['Límite del sistema', d(S.PRODUCT_BOUNDARIES[pr.boundary])], ['Completitud', fmtN(t.completeness * 100, 0) + '%'], ['Incertidumbre combinada', '±' + fmtN(t.uncertainty, 1) + '%'],
     ], { num: [1] });
     intro(b, ctx);
@@ -386,7 +388,7 @@ window.Report = (function () {
       b.table(['Variable', 'Variación', 'Δ kgCO₂e', 'Nuevo total', 'Δ %'], p.sensitivity.map((row) => {
         const src = p.sources.find((s) => s.id === row.sourceId);
         const r = window.Calc.sensitivityResult(p, lib, row, t);
-        return [`Factor de "${src ? src.description : '—'}"`, `${num(row.pct) > 0 ? '+' : ''}${fmtN(row.pct, 1)}%`, fmtK(r.delta), fmtK(r.total), fmtN(r.deltaPct, 2) + '%'];
+        return [row.label ? `${row.label}\n${src ? src.description : '—'}` : `Factor de "${src ? src.description : '—'}"`, `${num(row.pct) > 0 ? '+' : ''}${fmtN(row.pct, 1)}%`, fmtK(r.delta), fmtK(r.total), fmtN(r.deltaPct, 2) + '%'];
       }), { num: [1, 2, 3, 4], widths: [3.5, 1.3, 1.6, 1.8, 1.3] });
       b.note('Cada variación afecta solo a la fuente indicada; el resto de los factores no se modifica.');
     }
@@ -432,7 +434,8 @@ window.Report = (function () {
     const { project: p, client: c, draft, version } = ctx;
     const iss = issuerOf(ctx);
     const study = p.type === 'evento' ? d(p.event && p.event.name) : p.type === 'producto' ? d(p.product && p.product.name) : `Inventario de GEI ${p.period.year}`;
-    const code = `${iss.prefix}-HC-${TYPE_CODE[p.type]}-${p.period.year || new Date().getFullYear()}-${initials(c.name)}`;
+    // Código único por huella: prefijo-HC-tipo-año-cliente-identificador corto de la huella
+    const code = `${iss.prefix}-HC-${TYPE_CODE[p.type]}-${p.period.year || new Date().getFullYear()}-${initials(c.name)}${ctx.docId ? '-' + String(ctx.docId).replace(/[^a-z0-9]/gi, '').slice(0, 4).toUpperCase() : ''}`;
     return {
       title: DOC_TITLE[p.type], study, client: c.name, code, draft: !!draft,
       versionLabel: draft ? 'Borrador' : version ? `v${version}` : 'Sin emitir',

@@ -21,7 +21,7 @@
     const n = Number(x);
     return Number.isFinite(n) ? n : null;
   };
-  const sentence = (s) => { const t = str(s).toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
+  const sentence = (s) => { const raw = str(s); if (raw !== raw.toUpperCase()) return raw; const t = raw.toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
   const match1 = (text, re) => { const m = str(text).match(re); return m ? m[1].trim() : ''; };
 
   function detectType(wb) {
@@ -114,13 +114,14 @@
       const quality = str(cell(matriz, 'I', r));
       sources.push({
         description: name, classification: cls, include, activityType: str(cell(matriz, 'E', r)),
-        justification: str(cell(matriz, 'H', r)), assumptions: quality, notes: str(cell(matriz, 'J', r)),
+        justification: str(cell(matriz, 'H', r)), assumptions: include === 'no' ? '' : quality, notes: include === 'no' ? '' : str(cell(matriz, 'J', r)),
+        improvement: include === 'no' ? str(cell(matriz, 'J', r)) : '',
         custodian: e.custodian || (type === 'organizacion' ? str(cell(matriz, 'G', r)) : ''),
         allocation: type === 'producto' ? str(cell(matriz, 'G', r)) : '',
         evidence: e.doc || str(cell(matriz, 'B', r)), quantity: e.qty, unit: unit || '', factorCode: e.code, qualityMethod: qualityOf(quality),
         catId: type === 'organizacion' ? orgCategory(cls, cell(matriz, 'E', r)) : null,
       });
-      if (!e.code) warnings.push(`"${name}": no se encontró en Evidencias el dato o el código de factor.`);
+      if (!e.code && include !== 'no') warnings.push(`"${name}": no se encontró en Evidencias el dato o el código de factor.`);
     }
     if (!sources.length) throw new Error(`${fileName || 'El archivo'}: la Matriz_Clasificacion no tiene fuentes clasificadas.`);
 
@@ -190,7 +191,37 @@
       for (let r = 1; cons && r <= maxRow(cons); r++) {
         const t = str(cell(cons, 'A', r));
         const m = t.match(/(aumento|disminuci[oó]n|reducci[oó]n) de\s*([\d.,]+)\s*%\s*en\s*(?:el\s*)?FE\s*(?:del\s*)?(.+)/i);
-        if (m) spec.sensitivity.push({ pct: (/aumento/i.test(m[1]) ? 1 : -1) * toNum(m[2]), target: m[3].trim().toLowerCase() });
+        if (m) spec.sensitivity.push({ pct: (/aumento/i.test(m[1]) ? 1 : -1) * toNum(m[2]), target: m[3].trim().toLowerCase(), label: t });
+      }
+    }
+    // Hoja opcional Plan_Accion: Acción | Fuente | Reducción % | Esfuerzo | Plazo | Responsable | Descripción
+    const pa = sheet(wb, 'Plan_Accion');
+    if (pa) {
+      let hdr = 0;
+      for (let r = 1; r <= Math.min(10, maxRow(pa)); r++) if (/^acci[oó]n/i.test(str(cell(pa, 'A', r)))) { hdr = r; break; }
+      spec.actions = [];
+      const norm = (v, opts, def) => { const x = str(v).toLowerCase(); return opts.find((o) => x.startsWith(o)) || def; };
+      for (let r = (hdr || 1) + 1; hdr && r <= maxRow(pa); r++) {
+        const title = str(cell(pa, 'A', r));
+        if (!title) continue;
+        spec.actions.push({ title, source: str(cell(pa, 'B', r)), reductionPct: toNum(cell(pa, 'C', r)) ?? 0,
+          effort: norm(cell(pa, 'D', r), ['bajo', 'medio', 'alto'], 'medio'), term: norm(cell(pa, 'E', r), ['corto', 'mediano', 'largo'], 'mediano'),
+          responsible: str(cell(pa, 'F', r)), description: str(cell(pa, 'G', r)) });
+      }
+    }
+    // Hoja opcional Textos_Informe: Campo | Texto (Introducción, Conclusiones, Revisado por, Aprobado por, Usuarios previstos)
+    const tx = sheet(wb, 'Textos_Informe');
+    if (tx) {
+      spec.reportTexts = {};
+      for (let r = 1; r <= maxRow(tx); r++) {
+        const k = str(cell(tx, 'A', r)).toLowerCase();
+        const v = str(cell(tx, 'B', r));
+        if (!v) continue;
+        if (/introducci/.test(k)) spec.reportTexts.intro = v;
+        else if (/conclusi/.test(k)) spec.reportTexts.conclusions = v;
+        else if (/revisado/.test(k)) spec.reportTexts.reviewer = v;
+        else if (/aprobado/.test(k)) spec.reportTexts.approver = v;
+        else if (/usuarios/.test(k)) spec.purpose.users = v;
       }
     }
     return spec;

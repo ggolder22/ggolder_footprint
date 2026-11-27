@@ -10,7 +10,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
   const fmtT = (kg, d = 2) => (num(kg) / 1000).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
-  const fmtK = (kg, d = 2) => num(kg).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const fmtK = (kg, d) => { const dd = d != null ? d : (Math.abs(num(kg)) < 10 ? 3 : 2); return num(kg).toLocaleString('es-AR', { minimumFractionDigits: dd, maximumFractionDigits: dd }); };
   const fmtN = (n, d = 2) => num(n).toLocaleString('es-AR', { maximumFractionDigits: d });
   const fmtDate = (s) => (s ? new Date(s).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
   const pct = (a, b) => (b > 0 ? (a / b) * 100 : 0);
@@ -1208,7 +1208,7 @@
       extra = `<div class="card"><h3>Por componente</h3>${bars(groupEntries.map((e) => ({ ...e, text: `${fmtK(e.v)} kg · ${num(p.event.attendees) > 0 ? fmtK(e.v / num(p.event.attendees), 3) : '—'}/asist.` })))}</div>`;
     } else {
       kpis = `<div class="kpi"><div class="label">Por unidad declarada${tag}</div><div class="value">${t.perUnit != null ? fmtK(t.perUnit, 4) : '—'}</div><div class="unit">kgCO₂e / ${esc(p.product.declaredUnit || 'unidad')}</div></div>
-        <div class="kpi s3"><div class="label">Lote estudiado</div><div class="value">${fmtK(t.total)}</div><div class="unit">kgCO₂e · ${fmtN(p.product.lotSize, 0)} unidades</div></div>
+        <div class="kpi s3"><div class="label">Lote estudiado</div><div class="value">${fmtK(t.total)}</div><div class="unit">kgCO₂e · ${fmtN(p.product.lotSize, 0)} ${num(p.product.lotSize) === 1 ? 'unidad' : 'unidades'}</div></div>
         <div class="kpi"><div class="label">Incertidumbre</div><div class="value">±${fmtN(t.uncertainty, 1)}%</div><div class="unit">combinada estimada</div></div>`;
       extra = `<div class="card"><h3>Por etapa del ciclo de vida</h3>${bars(groupEntries.map((e) => ({ ...e, text: `${fmtK(e.v)} kg · ${fmtN(pct(e.v, t.total), 1)}%` })), 's3')}</div>`;
     }
@@ -1279,7 +1279,7 @@
       <div class="card table-wrap"><table class="stack-sm"><thead><tr><th>Fuente</th><th>Variación del factor (%)</th><th class="num">Δ kgCO₂e</th><th class="num">Nuevo total</th><th class="num">Δ %</th><th class="num">Nuevo kg/unidad</th><th></th></tr></thead><tbody>
         ${p.sensitivity.map((row, i) => {
           const r = C.sensitivityResult(p, state.lib, row, t);
-          return `<tr><td data-label="Fuente" style="min-width:240px">${field('', `p.sensitivity.${i}.sourceId`, { type: 'select', rerender: true, options: srcOpts })}</td>
+          return `<tr><td data-label="Fuente" style="min-width:240px">${field('', `p.sensitivity.${i}.sourceId`, { type: 'select', rerender: true, options: srcOpts })}${row.label ? `<div class="muted small">${esc(row.label)}</div>` : ''}</td>
             <td data-label="Variación del factor (%)">${field('', `p.sensitivity.${i}.pct`, { type: 'number', step: 'any' })}</td>
             <td class="num" data-label="Δ kgCO₂e">${r.found ? fmtK(r.delta) : '—'}</td><td class="num" data-label="Nuevo total">${r.found ? fmtK(r.total) : '—'}</td><td class="num" data-label="Δ %">${r.found ? fmtN(r.deltaPct, 2) + '%' : '—'}</td>
             <td class="num" data-label="Nuevo kg/unidad">${r.found && num(p.product.lotSize) > 0 ? fmtK(r.total / num(p.product.lotSize), 4) : '—'}</td>
@@ -1328,7 +1328,7 @@
   // ---------------- Paso: informe ----------------
   function reportCtx(draft, version) {
     const t = C.compute(project, state.lib);
-    return { project, client: state.client, lib: state.lib, t, settings, draft, version, issuer: state.issuer, history: versionsHistory(), issuedAt: !draft && version && state.versions[0] ? state.versions[0].created_at : new Date().toISOString() };
+    return { project, client: state.client, lib: state.lib, t, settings, draft, version, docId: state.fp && state.fp.id, issuer: state.issuer, history: versionsHistory(), issuedAt: !draft && version && state.versions[0] ? state.versions[0].created_at : new Date().toISOString() };
   }
   const versionsHistory = () => (state.versions || []).map((v) => ({ version: v.version, date: v.created_at, note: v.note, total_kg: v.totals ? v.totals.total_kg : null }));
   function emitBlockers(t) {
@@ -1372,7 +1372,7 @@
         const v = fromSnapshot;
         const snap = v.data;
         const t = C.compute(snap.project, snap.lib);
-        ctx = { project: snap.project, client: snap.client, lib: snap.lib, t, settings: snap.settings, draft: false, version: v.version, issuer: snap.issuer || state.issuer, history: snap.history || [{ version: v.version, date: v.created_at, note: v.note, total_kg: t.total }], issuedAt: v.created_at };
+        ctx = { project: snap.project, client: snap.client, lib: snap.lib, t, settings: snap.settings, draft: false, version: v.version, docId: v.footprint_id || (state.fp && state.fp.id), issuer: snap.issuer || state.issuer, history: snap.history || [{ version: v.version, date: v.created_at, note: v.note, total_kg: t.total }], issuedAt: v.created_at };
         version = v.version;
       } else {
         const t = C.compute(project, state.lib);
@@ -1644,12 +1644,16 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
           const txt = `${s.description} ${f ? f.name : ''}`.toLowerCase();
           return txt.includes(x.target) || words.some((w) => txt.includes(w));
         });
-        return src ? { id: uid(), sourceId: src.id, pct: x.pct } : null;
+        return src ? { id: uid(), sourceId: src.id, pct: x.pct, label: x.label || '' } : null;
       }).filter(Boolean);
     }
-    // Plan inicial: los quick wins sugeridos
+    if (spec.reportTexts) p.report = { ...p.report, ...spec.reportTexts };
+    // Plan: el del Excel (hoja Plan_Accion) o, si no viene, los quick wins sugeridos
     const t = C.compute(p, lib);
-    p.actions = Insights.suggestions(t).filter((s) => s.quick).map(suggestionToAction);
+    if (spec.actions && spec.actions.length) {
+      const findSrc = (name) => { const n = String(name || '').toLowerCase(); return n ? p.sources.find((s) => s.include === 'yes' && (s.description.toLowerCase().includes(n) || n.includes(s.description.toLowerCase()))) : null; };
+      p.actions = spec.actions.map((a) => { const s = findSrc(a.source); return { id: uid(), sourceId: s ? s.id : '', title: a.title, description: a.description || '', reductionPct: a.reductionPct, effort: a.effort, term: a.term, responsible: a.responsible || '', include: true, origin: 'excel' }; });
+    } else p.actions = Insights.suggestions(t).filter((s) => s.quick).map(suggestionToAction);
     return p;
   }
 
@@ -2131,6 +2135,7 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
         ${step(3, 'Atajo: importá un estudio completo desde Excel', [
           `En ${btn('Clientes')} (o dentro del cliente) tocá ${btn('Importar desde Excel')}.`,
           'Elegí uno o más Excel con la estructura del bootcamp (hojas LEEME, Evidencias, Biblioteca_FE y Matriz_Clasificacion).',
+          'Opcional: una hoja <strong>Plan_Accion</strong> (Acción · Fuente · Reducción % · Esfuerzo · Plazo · Responsable · Descripción) carga el plan de acción, y una hoja <strong>Textos_Informe</strong> (Introducción, Conclusiones, Revisado por, Aprobado por) carga los textos del informe.',
           'En la vista previa elegí si se importa en un <strong>cliente nuevo</strong> o en uno existente.',
           `Tocá ${btn('Importar')}: se crean la biblioteca de factores y cada huella con sus fuentes, justificaciones, exclusiones, escenarios o sensibilidad, y un plan inicial con los quick wins.`,
         ], 'Después revisá cada paso: las categorías sin datos quedan excluidas con una justificación genérica que conviene adaptar al cliente.')}
