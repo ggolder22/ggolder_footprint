@@ -2513,7 +2513,7 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
     const step = (n, title, items, tip) => `<div class="help-step"><div class="help-num">${n}</div><div><h3>${title}</h3><ol class="help-list">${items.map((i) => `<li>${i}</li>`).join('')}</ol>${tip ? `<div class="help-tip">💡 ${tip}</div>` : ''}</div></div>`;
     const faq = (q, a) => `<details class="faq"><summary>${q}</summary><div>${a}</div></details>`;
     const btn = (t) => `<span class="kbd">${t}</span>`;
-    const sections = [['h-primera', 'Primera vez'], ['h-cliente', 'Cada cliente'], ['h-huella', 'Cada huella'], ['h-fuentes', 'Cargar fuentes'], ['h-informe', 'Resultados e informe'], ['h-documento', 'Qué incluye el informe'], ['h-hidrica', 'Huella hídrica'], ['h-etiquetas', 'Etiquetas'], ['h-glosario', 'Glosario'], ['h-problemas', 'Preguntas frecuentes']];
+    const sections = [['h-primera', 'Primera vez'], ['h-cliente', 'Cada cliente'], ['h-huella', 'Cada huella'], ['h-fuentes', 'Cargar fuentes'], ['h-informe', 'Resultados e informe'], ['h-documento', 'Qué incluye el informe'], ['h-hidrica', 'Huella hídrica'], ['h-manual', 'Manual PDF'], ['h-etiquetas', 'Etiquetas'], ['h-glosario', 'Glosario'], ['h-problemas', 'Preguntas frecuentes']];
     return pageHead('Ayuda', 'Instrucciones de uso', 'Guía paso a paso. Seguí las secciones en orden la primera vez; después usala como consulta.') + `
       <div class="help-index">${sections.map(([id, t]) => `<button class="chip" data-action="scroll-to" data-target="${id}">${t}</button>`).join('')}</div>
 
@@ -2521,12 +2521,13 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
         <h2>Cómo funciona, en 1 minuto</h2>
         <div class="flow">
           <div><strong>1. Cliente</strong><span>La empresa para la que trabajás.</span></div>
-          <div><strong>2. Biblioteca</strong><span>Los factores de emisión del cliente.</span></div>
-          <div><strong>3. Huella</strong><span>Organización, evento o producto.</span></div>
-          <div><strong>4. Fuentes</strong><span>Cada consumo: gas, luz, viajes…</span></div>
+          <div><strong>2. Biblioteca</strong><span>Los factores de emisión y de agua del cliente.</span></div>
+          <div><strong>3. Huella</strong><span>Organización, evento, producto o hídrica.</span></div>
+          <div><strong>4. Fuentes</strong><span>Cada consumo: gas, luz, viajes, agua…</span></div>
           <div><strong>5. Informe</strong><span>Word listo para entregar.</span></div>
         </div>
-        <p class="muted small" style="margin-top:12px">La cuenta fundamental es siempre la misma: <strong>dato de actividad × factor de emisión = emisiones</strong>. Por ejemplo, 500 kWh × 0,40 kgCO₂e/kWh = 200 kgCO₂e.</p>
+        <p class="muted small" style="margin-top:12px">La cuenta fundamental es siempre la misma: <strong>dato de actividad × factor de emisión = emisiones</strong>. Por ejemplo, 500 kWh × 0,40 kgCO₂e/kWh = 200 kgCO₂e. En la huella hídrica es parecida: <strong>agua consumida × factor de escasez (AWARE) = huella de escasez</strong>.</p>
+        <p class="muted small"><a href="manual/manual-de-uso.pdf" target="_blank" rel="noopener">Descargar el manual completo en PDF</a> (para imprimir o leer sin conexión).</p>
       </div>
 
       <div class="card" id="h-primera"><h2>A. Primera vez (se hace una sola vez)</h2>
@@ -2574,14 +2575,15 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
       <div class="card" id="h-huella"><h2>C. Para cada huella</h2>
         ${step(1, 'Creá la huella', [
           `Dentro del cliente, pestaña ${btn('Huellas')} → ${btn('+ Nueva huella')}.`,
-          'Elegí el tipo: <strong>Organizacional</strong> (toda la empresa en un año), <strong>Evento</strong> (una convención, una feria…) o <strong>Producto</strong> (por ejemplo, una caja).',
+          'Elegí el tipo: <strong>Organizacional</strong> (toda la empresa en un año), <strong>Evento</strong> (una convención, una feria…), <strong>Producto</strong> (por ejemplo, una caja) o <strong>Hídrica</strong> (el agua de la empresa; ver la sección F).',
           `Escribí un nombre y el año, y tocá ${btn('Crear')}.`,
-        ], 'Las tres huellas son estudios distintos: nunca se suman entre sí.')}
+        ], 'Las cuatro huellas son estudios distintos: nunca se suman entre sí.')}
         ${step(2, 'Seguí los pasos del menú de la izquierda, en orden', [
           'Cada paso tiene un número. Cuando está completo, aparece un ✓ verde.',
           '<strong>Organizacional:</strong> objetivo → instalaciones → qué alcances incluís → año → fuentes → resultados → hotspots y plan de mejora → calidad → informe.',
           '<strong>Evento:</strong> datos y asistentes → componentes (montaje, visitantes, catering…) → fuentes → resultados → escenarios de reducción → hotspots y plan de mejora → gestión ISO 20121 → calidad → informe.',
           '<strong>Producto:</strong> producto y unidad (por ejemplo, 1 caja) → etapas → fuentes → resultados → sensibilidad → hotspots y plan de mejora → calidad → informe.',
+          '<strong>Hídrica:</strong> objetivo y período → instalaciones y cuencas → fuentes de agua → resultados → hotspots y plan de mejora → calidad → informe.',
         ], 'Todo se guarda solo mientras escribís. Arriba vas a ver “Guardado”.')}
         ${step(3, 'Límites de informe (huella organizacional)', [
           'Para cada categoría del Alcance 3 elegí <strong>Incluida</strong> o <strong>Excluida</strong> y marcá los criterios de relevancia.',
@@ -2656,15 +2658,52 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
         <p class="muted small">Cada página interior lleva <strong>membrete superior</strong> (empresa emisora · título y cliente · código, versión y fecha) e <strong>inferior</strong> (empresa y profesional · página X de Y · confidencialidad).</p>
       </div>
 
-      <div class="card" id="h-hidrica"><h2>Huella hídrica</h2>
-        <p>Se crea igual que las otras (${btn('+ Nueva huella')} → <strong>Huella hídrica</strong>) y sigue ISO 14046 con el método AWARE. Tiene sus propios pasos:</p>
-        <ol class="help-list">
-          <li><strong>Instalaciones y cuencas:</strong> para cada instalación, la cuenca de donde toma el agua y su <strong>factor AWARE</strong> (0,1 a 100), con la fuente.</li>
-          <li><strong>Fuentes directas:</strong> agua de red, pozo, río o acequia, cargadas como volumen extraído y devuelto. La devolución solo descuenta si vuelve a la misma cuenca.</li>
-          <li><strong>Agua verde:</strong> lluvia que usa la vegetación propia. <strong>Agua gris:</strong> carga contaminante ÷ (concentración máxima − natural).</li>
-          <li><strong>Fuentes indirectas:</strong> electricidad, combustibles y compras, con un factor de la biblioteca de magnitud <strong>Agua</strong> (litros por unidad) y el factor AWARE de la región donde se consume esa agua.</li>
-        </ol>
-        <p class="muted small">Indicador principal: <strong>huella de escasez</strong> = agua azul consumida × AWARE, en m³ equivalentes mundiales. El agua verde y la gris se informan aparte. Antes de usarla por primera vez hay que ejecutar <code>supabase/03_huella_hidrica.sql</code> en Supabase.</p>
+      <div class="card" id="h-hidrica"><h2>F. Huella hídrica</h2>
+        <p>La huella hídrica mide <strong>cuánta agua usa una organización y cuánto presiona sobre el agua disponible en el lugar donde la usa</strong>. Sigue la norma ISO 14046 con el método AWARE. Si nunca hiciste una, leé primero los conceptos: son pocos.</p>
+        <h3>Los conceptos, en simple</h3>
+        <dl class="glossary">
+          <dt>Agua azul</dt><dd>La de red, pozo, río o acequia que se <strong>consume</strong>: se evapora, queda en un producto o se tira en otra cuenca. Es la que más importa.</dd>
+          <dt>Agua verde</dt><dd>La lluvia que usan las plantas propias (un cultivo, un parque). En una oficina o un taller casi siempre es cero.</dd>
+          <dt>Agua gris</dt><dd>No es agua que se gasta: es el agua limpia que haría falta para diluir lo que contaminás (por ejemplo, detergente o grasa en un efluente) hasta que el río la tolere.</dd>
+          <dt>Extracción, devolución y consumo</dt><dd>Si sacás 100 m³ de un pozo y 20 m³ vuelven a la cloaca de la misma ciudad, extrajiste 100, devolviste 20 y <strong>consumiste 80</strong>.</dd>
+          <dt>AWARE</dt><dd>Un número que dice qué tan escasa es el agua en una cuenca comparada con el promedio del mundo: 1 = promedio, 0,1 = sobra agua, 100 = muy escasa. En zonas áridas como Cuyo es alto.</dd>
+          <dt>Huella de escasez</dt><dd>Agua azul consumida × AWARE. Es el <strong>resultado principal</strong>, en m³ equivalentes (m³ eq). Un litro gastado en el desierto pesa más que uno gastado en la selva.</dd>
+          <dt>Directa e indirecta</dt><dd>Directa: el agua que usás vos (canilla, pozo, lavado de paneles). Indirecta: el agua que se gastó para producir lo que comprás, por ejemplo la electricidad (embalses que evaporan) o el combustible.</dd>
+        </dl>
+        ${step(1, 'Antes de empezar', [
+          `Cargá en la biblioteca del cliente los <strong>factores de agua</strong> que vayas a usar (${btn('+ Nuevo factor')} → Magnitud <strong>Agua</strong>): litros de agua por kWh, por litro de combustible, etc., siempre con su fuente.`,
+          'Buscá el <strong>factor AWARE</strong> de la cuenca de cada instalación y el del país (para el agua indirecta). Se descargan gratis de wulca-waterlca.org: para usos que no son de riego se usa el valor anual <em>non-agricultural</em>.',
+        ], 'Si no tenés un factor, no lo inventes: dejá la fuente como “Pendiente” o exclúila con un plan de mejora.')}
+        ${step(2, 'Creá la huella y completá el objetivo', [
+          `${btn('+ Nueva huella')} → <strong>Huella hídrica</strong>, nombre y año.`,
+          'Paso 1: período, objetivo, usuarios y responsable.',
+        ])}
+        ${step(3, 'Instalaciones y cuencas', [
+          'Para cada lugar donde se usa agua: nombre, provincia, <strong>cuenca</strong> (por ejemplo, Río San Juan) y <strong>factor AWARE</strong>, con la fuente del factor.',
+          'Cuando la instalación tiene cuenca y factor, aparece el ✓ del paso.',
+        ])}
+        ${step(4, 'Cargá las fuentes de agua', [
+          '<strong>Agua de red, pozo o superficial:</strong> volumen extraído y, si corresponde, el devuelto a la misma cuenca y su destino.',
+          '<strong>Agua verde:</strong> el volumen de lluvia que usó la vegetación propia.',
+          '<strong>Efluentes (agua gris):</strong> contaminante, carga vertida (kg) y concentraciones máxima y natural (mg/L).',
+          '<strong>Electricidad, combustibles, compras:</strong> dato de actividad (kWh, L, kg) × factor de agua de la biblioteca, y el AWARE de la región de origen.',
+          'Completá evidencia y responsable, igual que en carbono. El cálculo aparece al instante en verde.',
+        ], `El cálculo es automático. ${btn('Guardar cálculo')} solo lo deja registrado en el historial.`)}
+        ${step(5, 'Resultados, plan e informe', [
+          'Resultados: huella de escasez, agua azul, verde y gris, e indicadores GRI 303 (extracción, vertido y consumo).',
+          'Hotspots, plan de mejora, calidad e informe funcionan igual que en carbono. El informe Word tiene su propio formato ISO 14046.',
+        ], 'En un informe público, llamá al resultado “huella de escasez de agua”: la app no mide la contaminación del agua, y ISO 14046 pide aclararlo.')}
+        <h3>Cómo medir el agua cuando no hay medidor</h3>
+        <ul class="help-list">
+          <li><strong>Bidón o tanque:</strong> llevá el agua en un recipiente marcado y anotá cuántos litros se usaron en cada trabajo.</li>
+          <li><strong>Manguera:</strong> medí cuántos segundos tarda en llenar un balde de 10 L; litros = 10 ÷ segundos × segundos de uso.</li>
+          <li><strong>Bomba de pozo:</strong> caudal de la bomba (L/h, de su chapa o manual) × horas de funcionamiento.</li>
+          <li>Marcá el dato como <em>Estimado</em> y subí la incertidumbre (por ejemplo ±20%).</li>
+        </ul>
+      </div>
+
+      <div class="card" id="h-manual"><h2>Manual en PDF</h2>
+        <p>El <a href="manual/manual-de-uso.pdf" target="_blank" rel="noopener">manual de uso en PDF</a> tiene todo este instructivo, más una introducción a la huella de carbono y a la hídrica, ejemplos resueltos y una planilla para registrar el agua en el campo.</p>
       </div>
 
       <div class="card" id="h-etiquetas"><h2>Qué significa cada etiqueta</h2>
@@ -2677,6 +2716,8 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
           <tr><td><span class="badge">ISO 3*</span></td><td>Categoría ISO 14064-1 elegida a mano (distinta de la sugerida), con su justificación.</td></tr>
           <tr><td><span class="badge err">hotspot</span></td><td>Fuente del grupo que explica el 80% de las emisiones.</td></tr>
           <tr><td><span class="badge ok">quick win</span></td><td>Acción de esfuerzo bajo y plazo corto.</td></tr>
+          <tr><td><span class="badge ok">80,0 m³ azul · 4.000,0 m³ eq</span></td><td>Fuente de agua calculada: volumen consumido y su huella de escasez.</td></tr>
+          <tr><td><span class="badge water">Directa · Agua azul</span></td><td>Origen (directa o indirecta) y color del agua de la fuente.</td></tr>
           <tr><td><span class="badge warn">PARCIAL</span></td><td>El total todavía no incluye todas las fuentes.</td></tr>
           <tr><td><span class="badge">Borrador</span> / <span class="badge ok">Emitida</span></td><td>Estado de la huella: en preparación, o con versión final entregada.</td></tr>
         </tbody></table>
@@ -2702,6 +2743,10 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
           <dt>Climatiq</dt><dd>Base de datos internacional de factores oficiales (DEFRA, EPA, IPCC…).</dd>
           <dt>Completitud</dt><dd>El % de fuentes incluidas que ya están calculadas y sin errores.</dd>
           <dt>Emitir</dt><dd>Cerrar una versión final del informe. Queda guardada y no se puede modificar.</dd>
+          <dt>Huella hídrica</dt><dd>Cuánta agua usa la organización (azul, verde y gris) y cuánto presiona sobre el agua disponible donde la usa.</dd>
+          <dt>Factor de agua</dt><dd>Litros de agua consumida por unidad de actividad, por ejemplo por kWh. Va en la biblioteca con magnitud “Agua”.</dd>
+          <dt>AWARE</dt><dd>Factor de escasez de agua de una cuenca, de 0,1 a 100 (1 = promedio mundial).</dd>
+          <dt>m³ eq</dt><dd>Unidad de la huella de escasez: m³ consumidos ponderados por la escasez de la cuenca.</dd>
         </dl>
       </div>
 
@@ -2720,6 +2765,12 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
         ${faq('Aparece “La falta de datos no justifica, por sí sola, excluir una fuente…”', 'La exclusión se justificó solo por falta de datos. Completá el campo <strong>Plan de mejora</strong> (qué dato se va a pedir y a quién) o estimá la fuente.')}
         ${faq('Pegué el Excel y una fila dice “Unidad no reconocida”', 'Revisá cómo está escrita la unidad en el Excel (por ejemplo, kgCO₂e/m³, kgCO₂e/t·km). Corregila en el Excel y volvé a pegar, o cargá ese factor a mano.')}
         ${faq('Importé un Excel: ¿qué tengo que revisar?', 'Los avisos de la vista previa, las justificaciones genéricas de las categorías sin datos (Límites de informe), el responsable del estudio (paso 1) y los % de reducción del plan de acción.')}
+        <h3>Huella hídrica</h3>
+        ${faq('No sé el factor AWARE de mi cuenca', 'Se descarga gratis de wulca-waterlca.org (planilla con factores por país y por cuenca). Para usos que no son de riego, usá el factor anual “non-agricultural”. Anotá en “Fuente del factor AWARE” la versión y el valor que tomaste.')}
+        ${faq('No tengo medidor de agua', 'Estimá con un método simple (bidón, balde y cronómetro, o caudal de la bomba × horas), marcá el dato como Estimado y subí la incertidumbre. Si no hay forma razonable de estimarlo, excluí la fuente y escribí el plan de mejora (por ejemplo, instalar un caudalímetro).')}
+        ${faq('La fuente de electricidad no muestra mis factores', 'En la huella hídrica solo aparecen los factores con magnitud <strong>Agua</strong>. Cargá el factor de agua de la red (litros por kWh) en la biblioteca del cliente.')}
+        ${faq('¿Por qué el agua verde y la gris no suman a la huella de escasez?', 'Porque AWARE mide la escasez del agua azul. El agua verde y la gris se informan aparte, como indicadores propios.')}
+        ${faq('“La base de datos todavía no admite la huella hídrica”', 'Hay que ejecutar una sola vez <code>supabase/03_huella_hidrica.sql</code> en Supabase → SQL Editor.')}
         <h3>Informe</h3>
         ${faq('¿Qué diferencia hay entre Descargar Word, Emitir informe e Imprimir?', '<strong>Descargar Word</strong>: borrador de trabajo, no guarda nada. <strong>Emitir informe</strong>: cierra una versión final inmutable (v1, v2…), con su descripción, y descarga el Word. <strong>Imprimir / PDF</strong>: impresión rápida desde el navegador.')}
         ${faq('No se habilita “Emitir informe”', 'En el paso Informe aparece la lista de lo que falta (completitud, errores, límites sin evaluar u objetivo). Resolvelo y el botón se habilita.')}

@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<title>Manual de uso — Huella de Carbono e Hídrica</title>
+<style>
+  @page { size: A4; margin: 20mm 18mm 20mm 18mm;
+    @bottom-center { content: "Manual de uso · Huella de Carbono e Hídrica · página " counter(page) " de " counter(pages); font: 8pt "Segoe UI", Arial, sans-serif; color: #7a847f; } }
+  @page :first { margin: 0; @bottom-center { content: none; } }
+  :root { --g: #1f7a5a; --g2: #e7f3ee; --w: #1689b0; --w2: #e5f3f8; --warn: #9a6b00; --warn2: #fff4dc; --t: #1d2622; --m: #5d6a64; --b: #d6dfda; }
+  * { box-sizing: border-box; }
+  html { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.2pt; color: var(--t); line-height: 1.5; }
+  body { margin: 0; }
+  h1, h2, h3, h4 { line-height: 1.25; color: var(--t); }
+  h1 { font-size: 22pt; margin: 0 0 6mm; color: var(--g); break-before: page; padding-bottom: 3mm; border-bottom: 2px solid var(--g); }
+  h1 .n { color: var(--m); font-weight: 400; margin-right: 3mm; }
+  h2 { font-size: 13.5pt; margin: 7mm 0 2mm; break-after: avoid; }
+  h3 { font-size: 11pt; margin: 5mm 0 1.5mm; break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+  li { margin-bottom: 1.2mm; }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9.4pt; break-inside: auto; }
+  tr { break-inside: avoid; }
+  th { background: var(--g); color: #fff; text-align: left; font-weight: 600; padding: 1.8mm 2.4mm; }
+  td { border-bottom: 1px solid var(--b); padding: 1.8mm 2.4mm; vertical-align: top; }
+  table.water th { background: var(--w); }
+  .k { display: inline-block; border: 1px solid #b9c6bf; border-bottom-width: 2px; border-radius: 4px; padding: 0 1.6mm; font-size: 9pt; background: #f6f8f7; white-space: nowrap; }
+  .box { border-radius: 6px; padding: 3mm 4mm; margin: 3mm 0 4mm; break-inside: avoid; }
+  .tip { background: var(--g2); border-left: 4px solid var(--g); }
+  .wat { background: var(--w2); border-left: 4px solid var(--w); }
+  .att { background: var(--warn2); border-left: 4px solid var(--warn); }
+  .box p:last-child, .box ul:last-child { margin-bottom: 0; }
+  .box .t { font-weight: 700; display: block; margin-bottom: 1mm; }
+  .steps { counter-reset: s; list-style: none; padding-left: 0; }
+  .steps > li { counter-increment: s; position: relative; padding-left: 10mm; margin-bottom: 2.4mm; }
+  .steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 6.5mm; height: 6.5mm; border-radius: 50%; background: var(--g); color: #fff; font-weight: 700; font-size: 9pt; text-align: center; line-height: 6.5mm; }
+  .formula { font-family: Consolas, "Courier New", monospace; background: #f3f6f4; border: 1px solid var(--b); border-radius: 6px; padding: 2.5mm 4mm; margin: 2mm 0 3mm; break-inside: avoid; }
+  .muted { color: var(--m); font-size: 9pt; }
+  .cover { height: 297mm; padding: 40mm 22mm 25mm; background: linear-gradient(160deg, #1f7a5a 0%, #165c44 55%, #1689b0 100%); color: #fff; display: flex; flex-direction: column; }
+  .cover .eyebrow { letter-spacing: .14em; text-transform: uppercase; font-size: 10pt; opacity: .85; }
+  .cover h1 { color: #fff; border: 0; font-size: 34pt; margin: 6mm 0 4mm; break-before: auto; padding: 0; }
+  .cover .sub { font-size: 14pt; opacity: .95; max-width: 140mm; }
+  .cover .norms { margin-top: auto; font-size: 9.5pt; opacity: .9; border-top: 1px solid rgba(255,255,255,.4); padding-top: 5mm; }
+  .toc h1 { margin-top: 0; }
+  .toc ol { list-style: none; padding: 0; }
+  .toc > ol > li { font-weight: 600; margin-top: 2.2mm; }
+  .toc ol ol { font-weight: 400; padding-left: 7mm; color: var(--m); }
+  .toc ol ol li { margin: .5mm 0; }
+  .flow { display: flex; gap: 2mm; margin: 3mm 0 4mm; }
+  .flow div { flex: 1; border: 1px solid var(--b); border-top: 4px solid var(--g); border-radius: 6px; padding: 2.4mm; font-size: 9pt; }
+  .flow strong { display: block; font-size: 10pt; }
+  .colors { display: flex; gap: 3mm; margin: 3mm 0 4mm; }
+  .colors div { flex: 1; border-radius: 6px; padding: 3mm; font-size: 9.2pt; break-inside: avoid; }
+  .colors strong { display: block; font-size: 11pt; margin-bottom: 1mm; }
+  .c-blue { background: #e2f1f8; border-top: 5px solid #1689b0; }
+  .c-green { background: #e9f4e4; border-top: 5px solid #4f9a3a; }
+  .c-grey { background: #eeeff1; border-top: 5px solid #7a7d85; }
+  .badge { display: inline-block; border-radius: 999px; padding: .2mm 2.2mm; font-size: 8.6pt; font-weight: 600; background: #eef1ef; color: #44504a; white-space: nowrap; }
+  .b-ok { background: #dff1e8; color: #1f7a5a; } .b-err { background: #fde8e6; color: #b3261e; } .b-warn { background: #fff1d1; color: #8a6100; } .b-w { background: #e2f1f8; color: #1689b0; }
+  dl.g dt { font-weight: 700; margin-top: 2mm; break-after: avoid; }
+  dl.g dd { margin: 0 0 1mm 0; }
+  .sheet td { height: 9mm; }
+  .avoid { break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div class="eyebrow">Manual de uso</div>
+  <h1>Huella de Carbono e Hídrica</h1>
+  <div class="sub">Cómo calcular huellas de carbono (organización, evento y producto) y huellas hídricas para tus clientes, paso a paso, desde la cuenta hasta el informe final.</div>
+  <div class="norms">GHG Protocol · ISO 14064-1:2018 · ISO 14067:2018 · ISO 20121:2024 · ISO 14046:2014 (método AWARE) · Water Footprint Assessment Manual (WFN, 2011)<br>Versión del manual: diciembre de 2026</div>
+</section>
+
+<section class="toc">
+  <h1>Contenido</h1>
+  <ol>
+    <li>1. Qué es la app y cómo está organizada</li>
+    <li>2. Conceptos básicos de la huella de carbono</li>
+    <li>3. Conceptos básicos de la huella hídrica
+      <ol><li>Los tres colores del agua</li><li>Extracción, devolución y consumo</li><li>Por qué importa dónde se usa el agua: AWARE</li><li>Agua directa e indirecta</li><li>Qué no mide esta huella</li></ol></li>
+    <li>4. Primera vez: cuenta, datos del emisor y Climatiq</li>
+    <li>5. Clientes y biblioteca de factores</li>
+    <li>6. Crear una huella y recorrer sus pasos</li>
+    <li>7. Cargar fuentes de una huella de carbono</li>
+    <li>8. La huella hídrica paso a paso
+      <ol><li>Antes de empezar: factores de agua y AWARE</li><li>Instalaciones y cuencas</li><li>Cada tipo de fuente de agua</li><li>Cómo medir cuando no hay medidor</li><li>Ejemplo resuelto: limpieza de paneles solares</li></ol></li>
+    <li>9. Resultados, hotspots y plan de mejora</li>
+    <li>10. Calidad y validación</li>
+    <li>11. Informe: descargar, emitir, imprimir y compartir con QR</li>
+    <li>12. Qué significa cada etiqueta</li>
+    <li>13. Glosario</li>
+    <li>14. Preguntas frecuentes</li>
+    <li>Anexo. Planilla de campo para registrar el agua</li>
+  </ol>
+</section>
+
+<!-- ============================================================ -->
+<h1><span class="n">1.</span>Qué es la app y cómo está organizada</h1>
+<p>La app sirve para que una consultora o un profesional calcule huellas ambientales para sus clientes y entregue un informe en Word con el formato que piden las normas. Funciona en el navegador, sin instalar nada, en <strong>ggolderfootprint.vercel.app</strong>.</p>
+<p>Hace cuatro tipos de huella:</p>
+<table>
+  <tr><th style="width:22%">Tipo</th><th style="width:40%">Qué mide</th><th>Resultado</th></tr>
+  <tr><td><strong>Organizacional</strong></td><td>Los gases de efecto invernadero de toda la empresa en un año.</td><td>tCO₂e por año, por Alcance 1, 2 y 3</td></tr>
+  <tr><td><strong>De evento</strong></td><td>Las emisiones de un evento, del montaje al desmontaje.</td><td>kgCO₂e del evento y por asistente</td></tr>
+  <tr><td><strong>De producto</strong></td><td>Las emisiones de fabricar una unidad de un producto.</td><td>kgCO₂e por unidad</td></tr>
+  <tr><td><strong>Hídrica</strong></td><td>El agua que usa la empresa y cuánto presiona sobre el agua disponible donde la usa.</td><td>m³ de agua y huella de escasez en m³ eq</td></tr>
+</table>
+<div class="box att"><span class="t">Las cuatro huellas nunca se suman entre sí</span>Cada una tiene un objeto de estudio, límites o unidades distintos. La hídrica, además, mide otro recurso: no se puede sumar agua con CO₂.</div>
+
+<h2>El recorrido de trabajo</h2>
+<div class="flow">
+  <div><strong>1. Cliente</strong>La empresa para la que trabajás.</div>
+  <div><strong>2. Biblioteca</strong>Sus factores de emisión y de agua.</div>
+  <div><strong>3. Huella</strong>Organización, evento, producto o hídrica.</div>
+  <div><strong>4. Fuentes</strong>Cada consumo: gas, luz, viajes, agua…</div>
+  <div><strong>5. Informe</strong>Word listo para entregar.</div>
+</div>
+<p>Todo lo que escribís se guarda solo; arriba a la derecha aparece "Guardado" con la hora. Cada cambio importante (factores, cálculos, emisiones de informe) queda registrado en el <strong>Historial</strong> del cliente.</p>
+
+<h2>Las partes de la pantalla</h2>
+<ul>
+  <li><strong>Barra superior:</strong> <span class="k">Clientes</span>, <span class="k">Instrucciones</span> (este manual en versión digital) y <span class="k">Mi cuenta</span>. Dentro de una huella aparece también <span class="k">Descargar Word</span>.</li>
+  <li><strong>Menú de pasos</strong> (a la izquierda, dentro de una huella): cada paso tiene un número que se convierte en ✓ cuando está completo. Abajo se ve la <strong>completitud</strong>.</li>
+  <li><strong>Área principal:</strong> el paso en el que estás. Al pie, los botones para ir al paso anterior o al siguiente.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h1><span class="n">2.</span>Conceptos básicos de la huella de carbono</h1>
+<p>La huella de carbono suma los gases de efecto invernadero (GEI) que se emiten por una actividad. Como hay varios gases (dióxido de carbono, metano, óxido nitroso, refrigerantes…), se expresan todos en una unidad común: el <strong>CO₂ equivalente (CO₂e)</strong>.</p>
+<p>La cuenta es siempre la misma:</p>
+<div class="formula">dato de actividad × factor de emisión = emisiones<br>500 kWh × 0,40 kgCO₂e/kWh = 200 kgCO₂e</div>
+<ul>
+  <li>El <strong>dato de actividad</strong> es cuánto se consumió: kWh de luz, m³ de gas, litros de gasoil, km recorridos, kg comprados.</li>
+  <li>El <strong>factor de emisión</strong> dice cuánto CO₂e genera cada unidad. Sale de fuentes oficiales (Secretaría de Energía, IPCC, DEFRA, EPA) o del proveedor.</li>
+</ul>
+<h2>Los tres alcances (huella organizacional)</h2>
+<table>
+  <tr><th style="width:18%">Alcance</th><th>Qué incluye</th><th style="width:30%">Ejemplos</th></tr>
+  <tr><td><strong>Alcance 1</strong></td><td>Emisiones directas de fuentes propias o controladas.</td><td>Caldera, flota propia, generador, fugas de refrigerante.</td></tr>
+  <tr><td><strong>Alcance 2</strong></td><td>La electricidad, el vapor o el frío que se compran.</td><td>Factura de luz.</td></tr>
+  <tr><td><strong>Alcance 3</strong></td><td>El resto de la cadena de valor, en 15 categorías.</td><td>Compras, fletes contratados, residuos, viajes, traslado del personal.</td></tr>
+</table>
+<p>ISO 14064-1 ordena las mismas emisiones de otra forma, en 6 categorías. La app sugiere la equivalencia y te deja cambiarla si lo justificás.</p>
+
+<!-- ============================================================ -->
+<h1><span class="n">3.</span>Conceptos básicos de la huella hídrica</h1>
+<p>La huella hídrica responde dos preguntas: <strong>¿cuánta agua usa la organización?</strong> y <strong>¿cuánto pesa ese uso en el lugar donde ocurre?</strong> No es lo mismo gastar 100 m³ de agua en Misiones que en San Juan: en una zona árida, cada litro es más valioso para la gente y los ecosistemas.</p>
+<p>La app sigue la norma <strong>ISO 14046</strong>, que evalúa los impactos sobre el agua con enfoque de ciclo de vida, y el manual de la <strong>Water Footprint Network</strong>, que clasifica el agua por colores.</p>
+
+<h2>Los tres colores del agua</h2>
+<div class="colors">
+  <div class="c-blue"><strong>Agua azul</strong>Agua de red, pozo, río o acequia que se <em>consume</em>. Es la más importante en una empresa de servicios o un taller.<br><br><em>Ejemplo:</em> el agua que se usa para lavar paneles y se evapora.</div>
+  <div class="c-green"><strong>Agua verde</strong>Lluvia que queda en el suelo y usan las plantas propias.<br><br><em>Ejemplo:</em> un viñedo de secano o un parque regado solo por la lluvia. En una oficina casi siempre es cero.</div>
+  <div class="c-grey"><strong>Agua gris</strong>No es agua que se gasta: es el agua limpia que haría falta para diluir lo que contaminás hasta que el río la tolere.<br><br><em>Ejemplo:</em> un efluente con detergente o grasa.</div>
+</div>
+<div class="box wat"><span class="t">Fórmula del agua gris</span>
+<div class="formula" style="margin:1mm 0">agua gris (m³) = carga contaminante (g) ÷ (concentración máxima − concentración natural) (mg/L)</div>
+Ejemplo: se vierten 10 kg de DBO al año, el límite del río es 50 mg/L y el río no tiene DBO natural: 10.000 g ÷ 50 mg/L = 200 m³ de agua gris.</div>
+
+<h2>Extracción, devolución y consumo</h2>
+<p>No toda el agua que se usa se "pierde". Parte vuelve a la misma cuenca, por ejemplo por la cloaca de la ciudad. Por eso se distinguen tres números:</p>
+<div class="formula">consumo = extracción − devolución a la misma cuenca<br>100 m³ extraídos − 20 m³ devueltos a la cloaca = 80 m³ consumidos</div>
+<p>El agua que se evapora, la que queda dentro de un producto o la que se tira en otra cuenca cuenta como consumida. Estos tres valores son los indicadores <strong>GRI 303-3, 303-4 y 303-5</strong>, que piden los reportes de sostenibilidad; la app los calcula solos.</p>
+
+<h2>Por qué importa dónde se usa el agua: AWARE</h2>
+<p><strong>AWARE</strong> (<em>Available WAter REmaining</em>) es el método que recomienda la iniciativa WULCA del Programa de las Naciones Unidas para el Medio Ambiente. Asigna a cada cuenca del mundo un número que compara cuánta agua le queda disponible, después de cubrir lo que necesitan la gente y los ecosistemas, con el promedio mundial:</p>
+<table class="water">
+  <tr><th style="width:20%">Valor AWARE</th><th>Qué significa</th></tr>
+  <tr><td><strong>0,1</strong></td><td>Agua abundante: un m³ consumido pesa una décima parte que el promedio mundial.</td></tr>
+  <tr><td><strong>1</strong></td><td>Escasez igual al promedio mundial.</td></tr>
+  <tr><td><strong>100</strong></td><td>Agua muy escasa: un m³ consumido pesa como 100 m³ en una cuenca promedio. Es el tope del método.</td></tr>
+</table>
+<p>Multiplicando el agua azul consumida por el AWARE de su cuenca se obtiene el resultado principal de la huella hídrica:</p>
+<div class="formula">huella de escasez (m³ eq) = agua azul consumida (m³) × AWARE de la cuenca<br>80 m³ × 50 = 4.000 m³ eq</div>
+<p>La unidad <strong>m³ eq</strong> (metros cúbicos equivalentes mundiales) se lee así: "consumir estos 80 m³ en esta cuenca equivale a consumir 4.000 m³ en una cuenca de escasez promedio".</p>
+<div class="box tip"><span class="t">Dónde se consiguen los factores AWARE</span>Se descargan gratis de <strong>wulca-waterlca.org</strong> (sección AWARE), en una planilla con valores por país y por cuenca. Para usos que no son riego (oficinas, talleres, limpieza) se usa el valor anual <em>non-agricultural</em>; para riego, el <em>agricultural</em>. Anotá siempre la versión y el valor que usaste.</div>
+
+<h2>Agua directa e indirecta</h2>
+<ul>
+  <li><strong>Directa (operativa):</strong> el agua que usa la organización en sus instalaciones o trabajos. Se carga como volumen.</li>
+  <li><strong>Indirecta (cadena de suministro):</strong> el agua que se gastó para producir lo que la organización compra. Por ejemplo, la electricidad de la red consume agua por la evaporación en los embalses de las centrales hidroeléctricas y por la refrigeración de las centrales térmicas. Se carga como dato de actividad × factor de agua (litros por kWh, por litro de combustible, etc.).</li>
+</ul>
+<p>El agua indirecta se consume en otro lugar (donde está la central o la fábrica), así que se pondera con el AWARE de <strong>esa</strong> región. Si no se sabe dónde, se usa el promedio del país.</p>
+
+<h2>Qué no mide esta huella</h2>
+<div class="box att"><span class="t">Comunicalo como "huella de escasez de agua"</span>La app no evalúa si el agua se contamina (eutrofización, acidificación, toxicidad). Por eso, según ISO 14046, el resultado no es una "huella hídrica integral" sino una <strong>huella de escasez de agua</strong>, acompañada del inventario por colores. El informe Word ya lo aclara en el capítulo "Limitaciones".</div>
+
+<!-- ============================================================ -->
+<h1><span class="n">4.</span>Primera vez: cuenta, datos del emisor y Climatiq</h1>
+<p>Estos pasos se hacen una sola vez.</p>
+<h2>4.1 Crear la cuenta</h2>
+<ol class="steps">
+  <li>En la pantalla de ingreso tocá <span class="k">Crear cuenta</span>.</li>
+  <li>Completá nombre, empresa, email y una contraseña de 8 caracteres o más.</li>
+  <li>Abrí el correo de confirmación (llega en inglés, desde <em>Supabase Auth</em>, con el enlace <em>Confirm email address</em>). Si no aparece, revisá la carpeta de spam.</li>
+  <li>Volvé a la app e ingresá con tu email y contraseña.</li>
+</ol>
+<h2>4.2 Cargar los datos del emisor</h2>
+<p>Son tus datos como profesional. Aparecen en la portada, el membrete de cada página, la hoja de certificaciones, la firma y la contraportada de todos los informes.</p>
+<ol class="steps">
+  <li>Tocá <span class="k">Mi cuenta</span> → sección <strong>Datos del emisor de los informes</strong>.</li>
+  <li>Completá empresa emisora, profesional responsable, título, matrícula, registro de consultor ambiental (RCA), función y contacto.</li>
+  <li>En <strong>Certificaciones</strong> escribí una por línea (cursos, habilitaciones, registros).</li>
+  <li>Tocá <span class="k">Guardar datos del emisor</span>.</li>
+</ol>
+<h2>4.3 Conectar Climatiq (opcional, solo carbono)</h2>
+<p>Climatiq es una base internacional de factores de emisión oficiales. Sin ella podés trabajar igual con los factores propios de cada cliente.</p>
+<ol class="steps">
+  <li>Creá una cuenta gratis en climatiq.io y copiá tu API key.</li>
+  <li>En <span class="k">Mi cuenta</span>, pegala y tocá <span class="k">Guardar key</span>.</li>
+  <li>Tocá <span class="k">Probar conexión</span>: tiene que aparecer "✓ Conexión correcta".</li>
+</ol>
+<div class="box tip">Climatiq no tiene factores de agua: para la huella hídrica siempre se usa la biblioteca del cliente.</div>
+
+<!-- ============================================================ -->
+<h1><span class="n">5.</span>Clientes y biblioteca de factores</h1>
+<h2>5.1 Crear un cliente</h2>
+<ol class="steps">
+  <li>En <span class="k">Clientes</span>, tocá <span class="k">+ Nuevo cliente</span>.</li>
+  <li>Completá razón social, CUIT, sector y provincia. Si el CUIT tiene un error de tipeo, la app avisa.</li>
+  <li>Tocá <span class="k">Crear cliente</span>.</li>
+</ol>
+<p>Cada cliente tiene cuatro pestañas: <strong>Huellas</strong>, <strong>Biblioteca de factores</strong>, <strong>Datos del cliente</strong> e <strong>Historial</strong>.</p>
+
+<h2>5.2 La biblioteca de factores</h2>
+<p>Son los factores propios de ese cliente. Cada factor tiene una <strong>magnitud</strong>:</p>
+<table>
+  <tr><th style="width:22%">Magnitud</th><th>Se expresa en</th><th style="width:34%">Se usa en</th></tr>
+  <tr><td><span class="badge">Emisiones</span></td><td>kgCO₂e por unidad de actividad (por kWh, por m³, por litro…)</td><td>Huellas organizacional, de evento y de producto</td></tr>
+  <tr><td><span class="badge b-w">Agua</span></td><td>Litros de agua consumida por unidad de actividad (por kWh, por litro de combustible, por kg…)</td><td>Huella hídrica (fuentes indirectas)</td></tr>
+</table>
+<p>Cada huella solo te ofrece los factores de su magnitud, así no se mezclan.</p>
+
+<h3>Cargar un factor a mano</h3>
+<ol class="steps">
+  <li>Pestaña <span class="k">Biblioteca de factores</span> → <span class="k">+ Nuevo factor</span>.</li>
+  <li>Completá código (por ejemplo <em>H-EL</em>), actividad, <strong>magnitud</strong>, valor y unidad de actividad.</li>
+  <li>Escribí siempre la <strong>fuente</strong> (de dónde sale el número), el año y, si la conocés, la incertidumbre. El informe la muestra.</li>
+  <li>Tocá <span class="k">Guardar</span>.</li>
+</ol>
+<h3>Pegar muchos factores desde Excel</h3>
+<ol class="steps">
+  <li>En Excel, seleccioná las columnas <strong>Código, Actividad, Factor, Unidad del factor y Origen</strong> (con la fila de títulos, si querés) y copiá con Ctrl + C.</li>
+  <li>En la biblioteca tocá <span class="k">Pegar desde Excel</span>, pegá con Ctrl + V y tocá <span class="k">Revisar</span>.</li>
+  <li>Cada fila tiene que decir <span class="badge b-ok">OK</span>. Después tocá <span class="k">Importar</span>.</li>
+</ol>
+<div class="box att">Los factores pegados desde Excel entran con magnitud <strong>Emisiones</strong>. Los de agua cargalos a mano, o pegalos y después editalos para cambiar la magnitud.</div>
+
+<h2>5.3 Atajo: importar un estudio completo desde Excel (carbono)</h2>
+<p>En <span class="k">Clientes</span> o dentro del cliente, tocá <span class="k">Importar desde Excel</span> y elegí uno o más archivos con la estructura del bootcamp (hojas LEEME, Evidencias, Biblioteca_FE y Matriz_Clasificacion; opcionales Plan_Accion y Textos_Informe). La app crea la biblioteca y cada huella con sus fuentes. Después revisá cada paso: las categorías sin datos quedan excluidas con una justificación genérica que conviene adaptar.</p>
+
+<!-- ============================================================ -->
+<h1><span class="n">6.</span>Crear una huella y recorrer sus pasos</h1>
+<ol class="steps">
+  <li>Dentro del cliente, pestaña <span class="k">Huellas</span> → <span class="k">+ Nueva huella</span>.</li>
+  <li>Elegí el tipo: <strong>Organizacional</strong>, <strong>Evento</strong>, <strong>Producto</strong> o <strong>Hídrica</strong>.</li>
+  <li>Escribí un nombre y el año, y tocá <span class="k">Crear</span>.</li>
+  <li>Seguí los pasos del menú de la izquierda, en orden.</li>
+</ol>
+<table>
+  <tr><th style="width:18%">Tipo</th><th>Pasos</th></tr>
+  <tr><td><strong>Organizacional</strong></td><td>Objetivo y responsables → límites organizacionales (instalaciones) → límites de informe (qué alcances se incluyen) → período y año base → fuentes → resultados → hotspots y plan de mejora → calidad → informe.</td></tr>
+  <tr><td><strong>Evento</strong></td><td>Evento y límites (asistentes, fechas) → componentes (montaje, visitantes, catering…) → fuentes → resultados → escenarios de reducción → hotspots y plan → gestión ISO 20121 → calidad → informe.</td></tr>
+  <tr><td><strong>Producto</strong></td><td>Producto, unidad declarada y lote → etapas del ciclo de vida → fuentes → resultados → sensibilidad → hotspots y plan → calidad → informe.</td></tr>
+  <tr><td><strong>Hídrica</strong></td><td>Objetivo y período → instalaciones y cuencas → fuentes de agua → resultados → hotspots y plan → calidad → informe.</td></tr>
+</table>
+<h2>Límites de informe (huella organizacional)</h2>
+<p>Para cada categoría del Alcance 3 elegí <strong>Incluida</strong> o <strong>Excluida</strong> y marcá los criterios de relevancia. Si la excluís, escribí la justificación y un <strong>plan de mejora</strong> (qué dato falta y quién lo tiene).</p>
+<div class="box att">Si la justificación es solo "no hay datos", la app avisa: la falta de datos no alcanza, por sí sola, para excluir una fuente importante. Hay que estimarla o comprometer un plan para conseguir el dato.</div>
+
+<!-- ============================================================ -->
+<h1><span class="n">7.</span>Cargar fuentes de una huella de carbono</h1>
+<p>Una <strong>fuente</strong> es cada consumo que genera emisiones: el gas de la caldera, el gasoil de la camioneta, la electricidad, el cartón comprado. Es el paso más importante.</p>
+<h2>7.1 Agregar una fuente</h2>
+<ol class="steps">
+  <li>En el paso <strong>Fuentes y datos</strong>, elegí la instalación (o componente, o etapa) y, en la huella organizacional, la categoría.</li>
+  <li>Tocá <span class="k">+ Agregar fuente</span>. Se abre la ficha.</li>
+</ol>
+<h2>7.2 Completar la ficha</h2>
+<ul>
+  <li><strong>Descripción:</strong> por ejemplo, "Gasoil de la camioneta".</li>
+  <li><strong>¿Se incluye?</strong> Sí. Si elegís No, escribí por qué y el plan de mejora.</li>
+  <li><strong>Categoría ISO 14064-1</strong> (organizacional): viene sugerida; si la cambiás, justificá el cambio.</li>
+  <li><strong>Factor:</strong> <em>Biblioteca del cliente</em> (elegís el factor de la lista) o <em>Climatiq</em> (tocás "Buscar factor"). Para la electricidad también está el método de red, que calcula por ubicación y por mercado.</li>
+  <li><strong>Dato de actividad y unidad:</strong> por ejemplo 480 litros. Si la unidad no coincide con la del factor, la app la convierte (litros a m³, kWh a GJ) o avisa si no se puede.</li>
+  <li><strong>Evidencia y responsable:</strong> qué documento respalda el dato y quién lo dio.</li>
+  <li><strong>Tipo de dato e incertidumbre:</strong> medido, calculado, estimado o por gasto.</li>
+  <li><strong>Calidad/supuestos y observaciones:</strong> van a la memoria de cálculo del informe.</li>
+</ul>
+<p>Con factores de la biblioteca, el resultado aparece al instante. Con Climatiq, tocá <span class="k">Calcular emisiones</span>.</p>
+<div class="box tip">Para fuentes parecidas usá <span class="k">Duplicar</span> y cambiá solo lo que difiere.</div>
+
+<!-- ============================================================ -->
+<h1><span class="n">8.</span>La huella hídrica paso a paso</h1>
+<p>Si es la primera vez, leé antes el capítulo 3: con esos conceptos alcanza.</p>
+
+<h2>8.1 Antes de empezar: factores de agua y AWARE</h2>
+<p>Necesitás dos tipos de números, siempre con su fuente:</p>
+<table class="water">
+  <tr><th style="width:24%">Qué</th><th>Para qué</th><th style="width:34%">Dónde se carga</th></tr>
+  <tr><td><strong>Factor AWARE</strong> de cada cuenca</td><td>Convertir el agua azul consumida en huella de escasez.</td><td>Paso "Instalaciones y cuencas" (y en cada fuente indirecta, el de su región de origen).</td></tr>
+  <tr><td><strong>Factores de agua</strong></td><td>Calcular el agua indirecta: litros por kWh, por litro de combustible, por kg de insumo.</td><td>Biblioteca del cliente, con magnitud <strong>Agua</strong>.</td></tr>
+</table>
+<div class="box att"><span class="t">No inventes factores</span>Si no tenés un factor confiable, dejá la fuente como "Pendiente de decidir" o exclúila con un plan de mejora. Un número sin fuente invalida el informe.</div>
+
+<h2>8.2 Objetivo y período</h2>
+<p>En el paso 1 completá año, fechas de inicio y fin, uso previsto (gestión interna, reporte GRI 303, requisito de un cliente), objetivo, usuarios previstos y responsable del estudio.</p>
+
+<h2>8.3 Instalaciones y cuencas</h2>
+<ol class="steps">
+  <li>Para cada lugar donde se usa agua, completá <strong>nombre</strong>, <strong>provincia</strong> y <strong>cuenca</strong> (por ejemplo, "Río San Juan").</li>
+  <li>Cargá el <strong>factor AWARE de la cuenca</strong> (entre 0,1 y 100) y su <strong>fuente</strong> (por ejemplo, "WULCA AWARE, cuenca del río San Juan, anual no agrícola").</li>
+  <li>Con <span class="k">+ Agregar instalación</span> sumás otras sedes u obras. Cuando todas tienen cuenca y factor, aparece el ✓ del paso.</li>
+</ol>
+
+<h2>8.4 Cada tipo de fuente de agua</h2>
+<p>En el paso <strong>Fuentes y datos</strong> elegí la instalación y la categoría, y tocá <span class="k">+ Agregar fuente</span>.</p>
+<table class="water">
+  <tr><th style="width:26%">Categoría</th><th>Qué cargar</th></tr>
+  <tr><td><strong>Agua de red</strong><br><span class="muted">directa · azul</span></td><td>Volumen extraído (de las facturas o el medidor). Si el agua vuelve a la cloaca o al cauce de la misma cuenca, el volumen devuelto y su destino.</td></tr>
+  <tr><td><strong>Agua subterránea (pozo propio)</strong><br><span class="muted">directa · azul</span></td><td>Volumen extraído: caudalímetro, o caudal de la bomba × horas de bombeo.</td></tr>
+  <tr><td><strong>Agua superficial (río, canal, acequia, riego)</strong><br><span class="muted">directa · azul</span></td><td>Volumen tomado: derecho de riego (ha × dotación), turnos usados o aforos.</td></tr>
+  <tr><td><strong>Agua verde</strong><br><span class="muted">directa · verde</span></td><td>Lluvia evapotranspirada por la vegetación propia (superficie × evapotranspiración del cultivo). No suma a la huella de escasez.</td></tr>
+  <tr><td><strong>Efluentes (agua gris)</strong><br><span class="muted">directa · gris</span></td><td>Contaminante crítico, carga vertida en el período (kg) y concentraciones máxima admisible y natural del receptor (mg/L). No suma a la huella de escasez.</td></tr>
+  <tr><td><strong>Electricidad, combustibles, compras, otras</strong><br><span class="muted">indirecta · azul</span></td><td>Dato de actividad (kWh, L, kg…), factor de agua de la biblioteca y el <strong>AWARE de la región de origen</strong> con su fuente (si no lo cargás, la app usa el de la instalación y avisa).</td></tr>
+</table>
+<p>En todas, completá <strong>evidencia</strong>, <strong>responsable</strong>, <strong>tipo de dato</strong> e incertidumbre. El cálculo aparece al instante en un recuadro verde, por ejemplo:</p>
+<div class="formula">100,0 m³ extraídos − 20,0 m³ devueltos = 80,0 m³ de agua azul × AWARE 50 = 4.000,0 m³ eq</div>
+<p><span class="k">Guardar cálculo</span> no hace falta para ver los números: solo deja el cálculo registrado en el historial.</p>
+
+<h2>8.5 Cómo medir cuando no hay medidor</h2>
+<table>
+  <tr><th style="width:26%">Situación</th><th>Método simple</th></tr>
+  <tr><td>Trabajo con bidón o tanque</td><td>Usá un recipiente con marcas de litros y anotá cuánto se gastó en cada trabajo.</td></tr>
+  <tr><td>Manguera</td><td>Medí cuántos segundos tarda en llenar un balde de 10 L. Caudal (L/s) = 10 ÷ segundos. Litros usados = caudal × segundos de uso.</td></tr>
+  <tr><td>Bomba de pozo</td><td>Caudal de la bomba (L/h, de la chapa o el manual) × horas de funcionamiento. Un temporizador o un contador de horas ayuda.</td></tr>
+  <tr><td>Agua de red sin factura propia</td><td>Una parte del consumo del lugar, con un criterio de reparto explicado en "Calidad / supuestos".</td></tr>
+</table>
+<p>Marcá esos datos como <strong>Estimado</strong> y subí la incertidumbre (por ejemplo ±20%). Si no hay forma razonable de estimar, excluí la fuente con un plan de mejora, por ejemplo "instalar un caudalímetro en el pozo".</p>
+<div class="box tip">En el Anexo hay una planilla para imprimir y completar en cada trabajo.</div>
+
+<h2>8.6 Ejemplo resuelto: limpieza de paneles solares</h2>
+<div class="box att"><span class="t">Valores ilustrativos</span>Los números de este ejemplo son inventados para mostrar el cálculo. No los uses en un estudio real.</div>
+<p>Una empresa de energía solar limpia paneles en tres obras durante el año. Lleva el agua en un tanque de 200 L con marcas, y registra cada trabajo en la planilla del Anexo.</p>
+<table class="water">
+  <tr><th>Obra</th><th>Paneles</th><th>Litros usados</th><th>Origen del agua</th></tr>
+  <tr><td>Bodega (Caucete)</td><td>120</td><td>300</td><td>Red del cliente</td></tr>
+  <tr><td>Escuela (Rivadavia)</td><td>40</td><td>100</td><td>Red del cliente</td></tr>
+  <tr><td>Finca (Pocito)</td><td>80</td><td>200</td><td>Pozo del cliente</td></tr>
+  <tr><td><strong>Total</strong></td><td><strong>240</strong></td><td><strong>600 L = 0,6 m³</strong></td><td></td></tr>
+</table>
+<ol class="steps">
+  <li><strong>Instalación y cuenca:</strong> se crea la instalación "Obras de limpieza — San Juan", cuenca Río San Juan, con el AWARE de esa cuenca (en el ejemplo, 50) y su fuente.</li>
+  <li><strong>Fuentes:</strong> dos fuentes directas: "Limpieza con agua de red" (categoría Agua de red, 0,4 m³) y "Limpieza con agua de pozo" (categoría Agua subterránea, 0,2 m³). El agua de lavado se evapora o la absorbe el suelo, así que la devolución es 0. Evidencia: planillas de campo; tipo de dato: medido.</li>
+  <li><strong>Resultado:</strong> 0,6 m³ de agua azul consumida × 50 = <strong>30 m³ eq</strong> de huella de escasez.</li>
+  <li><strong>Indicador para el cliente:</strong> 600 L ÷ 240 paneles = <strong>2,5 litros por panel limpiado</strong>.</li>
+  <li><strong>Plan de mejora:</strong> la app sugiere, por ejemplo, limpieza en seco y solo cuando la pérdida de generación lo justifica, o recuperar el agua de lavado.</li>
+</ol>
+<p>Si además se quiere incluir el agua indirecta del combustible del vehículo que va a las obras, se agrega una fuente "Combustibles" con los litros de gasoil y un factor de agua (litros de agua por litro de gasoil) de la biblioteca, con su fuente y el AWARE de Argentina.</p>
+
+<!-- ============================================================ -->
+<h1><span class="n">9.</span>Resultados, hotspots y plan de mejora</h1>
+<h2>9.1 Resultados</h2>
+<p>El paso <strong>Resultados</strong> muestra totales, gráficos y el detalle por fuente.</p>
+<ul>
+  <li><strong>Carbono:</strong> total y reparto por alcance, por categoría y por instalación; Alcance 2 por ubicación y por mercado; remociones y CO₂ biogénico aparte. En evento, el indicador por asistente; en producto, por unidad declarada.</li>
+  <li><strong>Hídrica:</strong> huella de escasez (m³ eq), agua azul (directa e indirecta), verde y gris, reparto por color y por categoría, indicadores GRI 303 y detalle por fuente con su AWARE.</li>
+</ul>
+<div class="box att">Si aparece <span class="badge b-warn">PARCIAL</span>, todavía faltan fuentes por decidir o completar. El total sirve para trabajar, pero no para comunicar.</div>
+<h2>9.2 Hotspots y plan de mejora</h2>
+<ol class="steps">
+  <li>La app ordena las fuentes de mayor a menor y marca como <span class="badge b-err">hotspot</span> las que explican el 80% del total (en la hídrica, de la huella de escasez).</li>
+  <li>Propone <strong>quick wins</strong> (esfuerzo bajo, plazo corto) y otras acciones. Tocá <span class="k">Agregar</span> para sumarlas al plan, o <span class="k">+ Acción propia</span>.</li>
+  <li>Ajustá con el cliente el % de reducción, el esfuerzo, el plazo y el responsable. El informe muestra el potencial total.</li>
+</ol>
+<p>Los porcentajes sugeridos son rangos típicos de referencia: validalos con datos reales del cliente.</p>
+
+<!-- ============================================================ -->
+<h1><span class="n">10.</span>Calidad y validación</h1>
+<p>La app revisa automáticamente cada fuente:</p>
+<ul>
+  <li>datos faltantes o negativos y unidades que no se pueden convertir;</li>
+  <li>factores sin fuente documentada o de la magnitud equivocada;</li>
+  <li>en la hídrica: devoluciones mayores que la extracción, factores AWARE faltantes o fuera de rango (0,1 a 100) y fuentes indirectas sin el AWARE de su región;</li>
+  <li>posibles dobles conteos (dos fuentes iguales en la misma instalación);</li>
+  <li>fuentes sin evidencia o sin responsable.</li>
+</ul>
+<p>En el paso <strong>Calidad y validación</strong> está la lista de verificación: resolvé lo que diga "Pendiente" y tildá los principios al final de la página. También se ve la <strong>incertidumbre combinada</strong>, que la app calcula con la incertidumbre de cada dato y cada factor.</p>
+
+<!-- ============================================================ -->
+<h1><span class="n">11.</span>Informe: descargar, emitir, imprimir y compartir con QR</h1>
+<h2>11.1 Textos y firmas</h2>
+<p>En el paso <strong>Informe</strong> completá <strong>Revisado por</strong> y <strong>Aprobado por (cliente)</strong>. Si querés, escribí tu propia introducción y tus conclusiones (separá los párrafos con una línea en blanco); si los dejás vacíos, la app los redacta con los datos del estudio.</p>
+<h2>11.2 Las tres salidas</h2>
+<table>
+  <tr><th style="width:26%">Botón</th><th>Qué hace</th></tr>
+  <tr><td><span class="k">Descargar Word</span></td><td>Borrador de trabajo, editable. Se puede bajar en cualquier momento; si falta algo, sale marcado BORRADOR. No guarda nada.</td></tr>
+  <tr><td><span class="k">Emitir informe (versión N)</span></td><td>Versión final para entregar. Se habilita con el 100% de completitud y sin errores. Pide una descripción del cambio, guarda una copia que no se puede modificar y descarga el Word "vN".</td></tr>
+  <tr><td><span class="k">Imprimir / PDF</span></td><td>Abre la impresión del navegador (podés elegir "Guardar como PDF"). Es una salida rápida; el Word tiene mejor formato.</td></tr>
+</table>
+<p>Las versiones anteriores quedan en el cuadro <strong>Versiones emitidas</strong>, con su botón para volver a descargarlas tal como se emitieron. Si editás una huella emitida, vuelve a borrador; la versión emitida no cambia.</p>
+<h2>11.3 Compartir con QR</h2>
+<ol class="steps">
+  <li>Después de emitir, tocá <span class="k">Compartir con QR</span>.</li>
+  <li>Elegí <strong>Siempre la última versión emitida</strong> (el mismo QR muestra la versión nueva cuando emitís otra) o <strong>Una versión fija</strong>.</li>
+  <li>Tocá <span class="k">Crear enlace y QR</span> y descargá el QR en PNG (documentos, redes) o SVG (imprenta).</li>
+</ol>
+<p>Quien escanea el QR ve el resultado destacado, el emisor, la versión, las normas y el informe completo, y puede descargarlo. No necesita cuenta y nunca ve borradores ni notas internas. Podés desactivar el enlace cuando quieras.</p>
+<h2>11.4 Qué incluye el informe Word</h2>
+<ul>
+  <li>Portada, control del documento con historial de versiones e índice.</li>
+  <li>Capítulos numerados: resumen ejecutivo, introducción, objetivo y límites, resultados, hotspots, quick wins, plan de acción, plan de mejora de los datos, metodología, exclusiones, calidad, conclusiones y declaración. La hídrica agrega "Instalaciones y cuencas", los indicadores GRI 303 y "Limitaciones".</li>
+  <li><strong>Anexo A — Memoria de cálculo:</strong> cada fuente con su cálculo, evidencia y supuestos.</li>
+  <li><strong>Anexo B — Factores</strong> utilizados y su fuente (en la hídrica, también los AWARE).</li>
+  <li>Glosario, datos del emisor y certificaciones con firma, y contraportada.</li>
+</ul>
+<p class="muted">Al abrir el Word, si pregunta si actualiza los campos, respondé Sí: así se completa el índice.</p>
+
+<!-- ============================================================ -->
+<h1><span class="n">12.</span>Qué significa cada etiqueta</h1>
+<table>
+  <tr><th style="width:36%">Etiqueta</th><th>Significado</th></tr>
+  <tr><td><span class="badge b-ok">23.000,00 kgCO₂e</span></td><td>Fuente de carbono calculada y correcta.</td></tr>
+  <tr><td><span class="badge b-ok">80,0 m³ azul · 4.000,0 m³ eq</span></td><td>Fuente de agua calculada: volumen consumido y su huella de escasez.</td></tr>
+  <tr><td><span class="badge b-w">Directa · Agua azul</span></td><td>Origen y color del agua de una fuente.</td></tr>
+  <tr><td><span class="badge">Listo para calcular</span></td><td>Fuente de Climatiq completa: falta tocar "Calcular emisiones".</td></tr>
+  <tr><td><span class="badge b-err">Inválida</span></td><td>Falta un dato o las unidades no coinciden. No suma al total.</td></tr>
+  <tr><td><span class="badge b-warn">!</span></td><td>Advertencia (por ejemplo, falta la evidencia). Calcula igual, pero conviene completarla.</td></tr>
+  <tr><td><span class="badge b-warn">Sin decidir</span></td><td>Falta indicar si la fuente se incluye.</td></tr>
+  <tr><td><span class="badge">Excluida</span></td><td>No se incluye; tiene que tener una justificación.</td></tr>
+  <tr><td><span class="badge">ISO 3*</span></td><td>Categoría ISO 14064-1 elegida a mano, con su justificación.</td></tr>
+  <tr><td><span class="badge b-err">hotspot</span></td><td>Fuente del grupo que explica el 80% del total.</td></tr>
+  <tr><td><span class="badge b-ok">quick win</span></td><td>Acción de esfuerzo bajo y plazo corto.</td></tr>
+  <tr><td><span class="badge b-warn">PARCIAL</span></td><td>El total todavía no incluye todas las fuentes.</td></tr>
+  <tr><td><span class="badge">Borrador</span> / <span class="badge b-ok">Emitida</span></td><td>Estado de la huella: en preparación o con versión final entregada.</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h1><span class="n">13.</span>Glosario</h1>
+<h2>Generales</h2>
+<dl class="g">
+  <dt>Biblioteca del cliente</dt><dd>Los factores propios de ese cliente, de emisiones o de agua, con su fuente.</dd>
+  <dt>Completitud</dt><dd>Porcentaje de las fuentes incluidas que están calculadas y sin errores.</dd>
+  <dt>Dato de actividad</dt><dd>Cuánto se consumió: litros, kWh, m³, kg, km.</dd>
+  <dt>Emitir</dt><dd>Cerrar una versión final del informe. Queda guardada y no se puede modificar.</dd>
+  <dt>Hotspot</dt><dd>Fuente del grupo que, ordenado de mayor a menor, explica el 80% del total.</dd>
+  <dt>Incertidumbre</dt><dd>Rango en el que se espera que esté el valor real.</dd>
+  <dt>Memoria de cálculo</dt><dd>Anexo del informe con cada cálculo y su respaldo.</dd>
+  <dt>Quick win</dt><dd>Medida de bajo esfuerzo y costo, aplicable en el corto plazo.</dd>
+  <dt>Trazabilidad</dt><dd>Poder reconstruir cada resultado: dato, evidencia, factor, fuente y decisiones.</dd>
+</dl>
+<h2>Huella de carbono</h2>
+<dl class="g">
+  <dt>Alcance 1, 2 y 3</dt><dd>Emisiones directas; de la energía comprada; y del resto de la cadena de valor.</dd>
+  <dt>Categorías ISO 14064-1</dt><dd>1 directas · 2 energía importada · 3 transporte · 4 productos que usa la organización · 5 uso de sus productos · 6 otras.</dd>
+  <dt>CO₂e</dt><dd>Unidad que suma todos los gases según su efecto sobre el clima.</dd>
+  <dt>Factor de emisión</dt><dd>kgCO₂e que genera cada unidad de actividad.</dd>
+  <dt>GEI</dt><dd>Gas de efecto invernadero: CO₂, metano, óxido nitroso, refrigerantes, etc.</dd>
+  <dt>Método de ubicación / mercado</dt><dd>Dos formas de calcular la electricidad: con el promedio de la red, o con los contratos y certificados del suministro.</dd>
+</dl>
+<h2>Huella hídrica</h2>
+<dl class="g">
+  <dt>Agua azul</dt><dd>Agua de red, pozo, río o acequia que se consume.</dd>
+  <dt>Agua verde</dt><dd>Lluvia que usa la vegetación propia.</dd>
+  <dt>Agua gris</dt><dd>Agua necesaria para diluir los contaminantes de un efluente hasta los límites del cuerpo receptor.</dd>
+  <dt>AWARE</dt><dd>Factor de escasez de agua de una cuenca, de 0,1 a 100; 1 es el promedio mundial.</dd>
+  <dt>Cuenca</dt><dd>Territorio que drena hacia un mismo río o acuífero.</dd>
+  <dt>Extracción, vertido y consumo</dt><dd>Agua que se toma, la que vuelve a la misma cuenca y la diferencia (GRI 303-3, 303-4 y 303-5).</dd>
+  <dt>Factor de agua</dt><dd>Litros de agua consumida por unidad de actividad.</dd>
+  <dt>Huella de escasez de agua</dt><dd>Agua azul consumida × AWARE, en m³ eq. Resultado principal según ISO 14046.</dd>
+  <dt>m³ eq</dt><dd>Metro cúbico equivalente mundial: volumen ponderado por la escasez de la cuenca.</dd>
+  <dt>Revisión crítica</dt><dd>Revisión independiente del estudio según ISO 14046, recomendada antes de comunicar al público.</dd>
+</dl>
+
+<!-- ============================================================ -->
+<h1><span class="n">14.</span>Preguntas frecuentes</h1>
+<h2>Cuenta y datos</h2>
+<p><strong>No me llega el email de confirmación.</strong> Revisá spam. Llega desde <em>Supabase Auth</em>, en inglés. El servicio gratuito envía pocos emails por hora: esperá unos minutos.</p>
+<p><strong>La app queda en "Cargando…".</strong> El plan gratuito de Supabase se pausa tras un tiempo sin uso. Entrá a supabase.com, abrí el proyecto y tocá <em>Restore</em>.</p>
+<p><strong>¿Cómo cambio los datos de la portada?</strong> En Mi cuenta → Datos del emisor. Los informes nuevos toman los cambios; las versiones emitidas conservan los datos originales.</p>
+<p><strong>¿Dónde veo quién cambió qué?</strong> En el cliente, pestaña Historial.</p>
+<h2>Carga de datos</h2>
+<p><strong>"Unidades incoherentes".</strong> La unidad del dato no se puede convertir a la del factor (por ejemplo, vehículo·km contra t·km). Cambiá la unidad o el factor.</p>
+<p><strong>No encuentro un factor en Climatiq.</strong> Buscá en inglés (natural gas, diesel, electricity). Si no aparece para Argentina, borrá la región o cargá el factor en la biblioteca.</p>
+<p><strong>"La falta de datos no justifica, por sí sola, excluir una fuente".</strong> Completá el plan de mejora (qué dato se va a pedir y a quién) o estimá la fuente.</p>
+<h2>Huella hídrica</h2>
+<p><strong>No sé el factor AWARE de mi cuenca.</strong> Descargalo de wulca-waterlca.org. Para usos que no son riego, usá el valor anual <em>non-agricultural</em>. Anotá la versión y el valor.</p>
+<p><strong>No tengo medidor.</strong> Usá los métodos del punto 8.5, marcá el dato como Estimado y subí la incertidumbre. Si no se puede estimar razonablemente, excluí la fuente con un plan de mejora.</p>
+<p><strong>La fuente de electricidad no muestra mis factores.</strong> En la huella hídrica solo aparecen los factores de magnitud <strong>Agua</strong>. Cargá el factor de agua de la red (litros por kWh).</p>
+<p><strong>¿Por qué el agua verde y la gris no suman a la huella de escasez?</strong> Porque AWARE mide la escasez del agua azul. La verde y la gris se informan aparte.</p>
+<p><strong>¿Puedo sumar la huella hídrica con la de carbono?</strong> No. Miden recursos distintos, en unidades distintas.</p>
+<h2>Informe</h2>
+<p><strong>No se habilita "Emitir informe".</strong> En el paso Informe aparece la lista de lo que falta. Resolvelo y el botón se habilita.</p>
+<p><strong>El índice del Word aparece vacío.</strong> Clic derecho sobre el índice → Actualizar campos → Actualizar toda la tabla.</p>
+<p><strong>"Compartir con QR" dice que falta habilitar los enlaces públicos.</strong> Hay que ejecutar una vez <code>supabase/02_enlaces_publicos.sql</code> en Supabase.</p>
+
+<!-- ============================================================ -->
+<h1>Anexo. Planilla de campo para registrar el agua</h1>
+<p>Imprimí esta hoja y completala en cada trabajo en el que se use agua (por ejemplo, limpieza de paneles). Al cierre del período, sumá los litros por origen del agua y cargalos como fuentes en la huella hídrica.</p>
+<table class="water sheet">
+  <tr><th style="width:11%">Fecha</th><th style="width:20%">Obra / cliente</th><th style="width:15%">Localidad (cuenca)</th><th style="width:9%">Paneles</th><th style="width:10%">Litros usados</th><th style="width:14%">Origen del agua</th><th style="width:11%">Método</th><th>Responsable</th></tr>
+  <tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+</table>
+<div class="box tip"><span class="t">Cómo completar</span>
+<ul>
+  <li><strong>Origen del agua:</strong> red del cliente, pozo del cliente, agua propia o comprada (bidones, camión).</li>
+  <li><strong>Método:</strong> en seco, agua común o agua desmineralizada.</li>
+  <li><strong>Litros usados:</strong> medidos con tanque marcado, balde y cronómetro, o caudal × tiempo.</li>
+  <li>Guardá las planillas: son la <strong>evidencia</strong> de cada fuente en la app.</li>
+</ul></div>
+
+</body>
+</html>
