@@ -2072,7 +2072,7 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
     const verified = p.purpose.verification === 'limited' || p.purpose.verification === 'reasonable';
     return `
       <div class="public-wrap">
-        <div class="card public-card">
+        <div class="card public-card no-print">
           <div class="report-eyebrow">${esc(T.name)}</div>
           <h1 class="public-title">${esc(title)}</h1>
           <div class="muted">${esc(c.name)}</div>
@@ -2090,23 +2090,25 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
           ${pr.fixed && pr.latest_version > pr.version ? `<div class="callout warn"><p>Existe una versión más reciente de este informe (v${pr.latest_version}). Consultá al emisor.</p></div>` : ''}
           <div class="row" style="margin-top:14px">
             <button class="btn" data-action="public-toggle">${ui.publicFull ? 'Ocultar informe completo' : 'Ver informe completo'}</button>
-            <button class="btn ghost" data-action="public-word" ${ui.wordBusy ? 'disabled' : ''}>${ui.wordBusy ? '<span class="spinner"></span>' : 'Descargar Word'}</button>
-            <button class="btn ghost" data-action="print">Imprimir / PDF</button>
+            <button class="btn ghost" data-action="public-pdf">Descargar PDF</button>
           </div>
         </div>
         ${ui.publicFull ? `<article class="report" style="margin-top:16px">${R.toHtml(R.model(ctx))}</article>` : ''}
-        <p class="muted small public-foot">Esta página muestra la versión emitida del informe, que no puede modificarse. ${esc(iss.company || '')}${iss.email ? ' · ' + esc(iss.email) : ''}</p>
+        <p class="muted small public-foot no-print">Esta página muestra la versión emitida del informe, que no puede modificarse. ${esc(iss.company || '')}${iss.email ? ' · ' + esc(iss.email) : ''}</p>
       </div>`;
   }
-  async function publicWord() {
-    ui.wordBusy = true; render();
-    try {
-      const ctx = publicCtx();
-      const blob = await R.toDocxBlob(R.model(ctx));
-      const name = ctx.project.type === 'producto' ? ctx.project.product.name : ctx.project.type === 'evento' ? ctx.project.event.name : ctx.project.type === 'hidrica' ? `huella-hidrica-${ctx.project.period.year}` : `inventario-${ctx.project.period.year}`;
-      download(`${slug(ctx.client.name)}-${slug(name)}-v${state.publicReport.version}.docx`, blob);
-    } catch (e) { toast('No se pudo generar el Word: ' + e.message, true); }
-    ui.wordBusy = false; render();
+  // PDF del informe completo (sin el resumen), vía el diálogo de impresión del navegador.
+  // La página pública no ofrece Word para que el informe no se pueda editar.
+  function publicPdf() {
+    if (!ui.publicFull) { ui.publicFull = true; render(); }
+    const ctx = publicCtx();
+    const p = ctx.project;
+    const name = p.type === 'producto' ? p.product.name : p.type === 'evento' ? p.event.name : p.type === 'hidrica' ? `huella-hidrica-${p.period.year}` : `inventario-${p.period.year}`;
+    const prev = document.title;
+    document.title = `${slug(ctx.client.name)}-${slug(name)}-v${state.publicReport.version}`;
+    const restore = () => { document.title = prev; window.removeEventListener('afterprint', restore); };
+    window.addEventListener('afterprint', restore);
+    setTimeout(() => window.print(), 150);
   }
 
   // ============================================================
@@ -2195,7 +2197,7 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
     async 'qr-png'(d) { try { await loadQr(); download(qrName() + '.png', await svgToPng(qrSvg(d.url, 10))); } catch (e) { toast(e.message, true); } },
     async 'qr-svg'(d) { try { await loadQr(); download(qrName() + '.svg', qrSvg(d.url, 10), 'image/svg+xml'); } catch (e) { toast(e.message, true); } },
     'public-toggle'() { ui.publicFull = !ui.publicFull; render(); },
-    'public-word'() { if (!ui.wordBusy) publicWord(); },
+    'public-pdf'() { publicPdf(); },
     'run-import'() { runImport(); },
     'add-suggested'(d) { const s = ui.suggestions && ui.suggestions[Number(d.k)]; if (!s) return; project.actions = project.actions || []; project.actions.push(suggestionToAction(s)); saveFootprint(); render(); },
     'add-all-quick'() { project.actions = project.actions || []; (ui.suggestions || []).filter((s) => s.quick && !project.actions.some((a) => a.sourceId === s.sourceId && a.title === s.title)).forEach((s) => project.actions.push(suggestionToAction(s))); saveFootprint(); render(); },
@@ -2639,7 +2641,7 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
           `Después de emitir, tocá ${btn('Compartir con QR')}.`,
           'Elegí <strong>Siempre la última versión emitida</strong> (ideal para etiquetas y envases: si emitís una versión nueva, el mismo QR la muestra) o <strong>Una versión fija</strong>.',
           `Tocá ${btn('Crear enlace y QR')} y descargá el QR: ${btn('Descargar QR (PNG)')} para documentos y redes, o ${btn('QR para imprenta (SVG)')} para etiquetas.`,
-          'Tu cliente escanea el QR y ve la huella (por ejemplo, “0,515 kg CO₂e por souvenir”), el emisor, la versión y el informe completo, y puede descargarlo en Word o PDF. No necesita cuenta.',
+          'Tu cliente escanea el QR y ve la huella (por ejemplo, “0,515 kg CO₂e por souvenir”), el emisor, la versión y el informe completo, y puede descargarlo en PDF (no en Word, para que no se pueda editar). No necesita cuenta.',
         ], 'En el mismo cuadro ves cuántas veces se abrió cada enlace y podés desactivarlo cuando quieras: el QR deja de mostrar el informe.')}
       </div>
 
