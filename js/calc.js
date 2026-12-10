@@ -36,6 +36,7 @@
   // Validación de una fuente → { level: 'ok'|'warn'|'error', issues: [{level,msg}] }
   // ------------------------------------------------------------
   function validateSource(s, ctx) {
+    if (ctx.project.type === 'hidrica') return root.Water.validateSource(s, ctx);
     const { project, lib } = ctx;
     const issues = [];
     const add = (level, msg) => issues.push({ level, msg });
@@ -64,7 +65,8 @@
       if (isBlank(s.quantity)) add('error', 'Falta el dato de actividad.');
       else if (num(s.quantity) < 0) add('error', 'El dato de actividad no puede ser negativo.');
       else if (num(s.quantity) === 0) add('warn', 'El dato de actividad es 0.');
-      if (f) {
+      if (f && f.magnitude === 'agua') add('error', `El factor ${f.code} es de agua (L por unidad), no de emisiones.`);
+      else if (f) {
         const chk = Un.checkPair(s.unit, f.activity_unit);
         if (!chk.ok) add('error', chk.msg);
         else if (chk.convert) add('info', `${chk.msg} ${fmt(num(s.quantity))} ${Un.label(s.unit)} = ${fmt(Un.convert(num(s.quantity), s.unit, f.activity_unit))} ${Un.label(f.activity_unit)}.`);
@@ -141,6 +143,7 @@
   // Agregación de resultados
   // ------------------------------------------------------------
   function compute(project, lib) {
+    if (project.type === 'hidrica') return root.Water.compute(project, lib);
     const ctx = { project, lib };
     const type = project.type;
     const useMkt = project.settings.scope2Totals === 'market';

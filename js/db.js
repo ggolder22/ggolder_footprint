@@ -28,6 +28,7 @@ window.DB = (function () {
     if (/Password should be at least/i.test(m)) return 'La contraseña debe tener al menos 6 caracteres.';
     if (/duplicate key.*factors_client_id_code/i.test(m)) return 'Ya existe un factor con ese código en este cliente.';
     if (/rate limit/i.test(m)) return 'Demasiados intentos. Esperá unos minutos.';
+    if (/footprints_type_check/i.test(m) || /magnitude/i.test(m)) return 'La base de datos todavía no admite la huella hídrica. Ejecutá supabase/03_huella_hidrica.sql en Supabase (SQL Editor) y volvé a intentar.';
     return m;
   }
 
@@ -92,6 +93,15 @@ window.DB = (function () {
     async getVersion(id) { return unwrap(await sb.from('footprint_versions').select('*').eq('id', id).single()); },
   };
 
+  // ---------------- Enlaces públicos (QR) ----------------
+  const links = {
+    async list(footprintId) { return unwrap(await sb.from('public_links').select('*').eq('footprint_id', footprintId).order('created_at', { ascending: false })); },
+    async create(l) { return unwrap(await sb.from('public_links').insert(l).select().single()); },
+    async update(id, l) { return unwrap(await sb.from('public_links').update(l).eq('id', id).select().single()); },
+    // Lectura pública (sin sesión): solo informes emitidos de enlaces activos
+    async publicReport(token) { return unwrap(await sb.rpc('get_public_report', { p_token: token })); },
+  };
+
   // ---------------- Auditoría ----------------
   const audit = {
     async log(entry) {
@@ -105,5 +115,5 @@ window.DB = (function () {
     },
   };
 
-  return { init, auth, profile, clients, factors, footprints, audit, get client() { return sb; } };
+  return { init, auth, profile, clients, factors, footprints, links, audit, get client() { return sb; } };
 })();

@@ -211,6 +211,12 @@
       groupName: 'Etapa', groupPlural: 'Etapas del ciclo de vida',
       defaultGroups: ['Actividades previas (materias primas y transporte)', 'Etapa 1', 'Etapa 2', 'Etapa 3'],
     },
+    hidrica: {
+      name: 'Huella hídrica', short: 'Hídrica',
+      norms: 'ISO 14046:2014 (método AWARE) · Water Footprint Assessment Manual (WFN, 2011)',
+      desc: 'Agua azul, verde y gris de la organización, directa y de la cadena de suministro, y su huella de escasez según la cuenca donde se consume.',
+      groupName: 'Instalación', groupPlural: 'Instalaciones y cuencas',
+    },
   };
 
   const PRODUCT_BOUNDARIES = {

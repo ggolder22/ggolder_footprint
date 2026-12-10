@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const S = window.STD, Un = window.Units, C = window.Calc, API = window.Climatiq, R = window.Report;
+  const S = window.STD, Un = window.Units, C = window.Calc, API = window.Climatiq, R = window.Report, W = window.Water;
   const SETTINGS_KEY = 'huella.settings.v2';
 
   // ============================================================
@@ -14,6 +14,12 @@
   const fmtN = (n, d = 2) => num(n).toLocaleString('es-AR', { maximumFractionDigits: d });
   const fmtDate = (s) => (s ? new Date(s).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
   const pct = (a, b) => (b > 0 ? (a / b) * 100 : 0);
+  // Huella hídrica: el resultado se expresa en m³ equivalentes mundiales (escasez, AWARE) en lugar de kgCO₂e
+  const isWater = (p) => !!(p || project) && (p || project).type === 'hidrica';
+  const UL = (p) => (isWater(p) ? 'm³ eq' : 'kgCO₂e');
+  const fmtM = (m3, d) => num(m3).toLocaleString('es-AR', { minimumFractionDigits: d ?? (Math.abs(num(m3)) < 10 ? 2 : 1), maximumFractionDigits: d ?? (Math.abs(num(m3)) < 10 ? 2 : 1) });
+  const fmtV = (v, p) => (isWater(p) ? fmtM(v) : fmtK(v));
+  const typeBadge = (type) => ({ organizacion: 's1', evento: 's2', producto: 's3', hidrica: 'water' }[type] || '');
   const storage = {
     get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } },
@@ -89,6 +95,9 @@
       p.scenarios = [];
       p.iso20121 = S.ISO20121_DEFAULT.map((a) => ({ id: uid(), ...a, status: '', improvement: '' }));
     }
+    if (type === 'hidrica') {
+      p.groups.push(newWaterGroup('Sede principal'));
+    }
     if (type === 'producto') {
       p.product = { name: extra.name || '', declaredUnit: '', lotSize: '', boundary: 'cuna-puerta', allocationRule: '', exclusions: '' };
       p.groups = S.FOOTPRINT_TYPES.producto.defaultGroups.map((n) => ({ id: uid(), name: n, description: '' }));
@@ -96,7 +105,20 @@
     }
     return p;
   }
+  function newWaterGroup(name) {
+    return { id: uid(), name: name || '', province: '', address: '', basin: '', aware: '', awareSource: '' };
+  }
   function newSource(groupId, catId) {
+    if (isWater()) {
+      const wc = W.byId[catId] || W.CATEGORIES[0];
+      const s = newCarbonSource(groupId, null);
+      return Object.assign(s, { catId: wc.id, description: wc.name, method: wc.method, searchHint: '',
+        water: { withdrawal: '', wUnit: 'm3', returned: '', rUnit: 'm3' }, returnNote: '',
+        grey: { pollutant: '', load: '', loadUnit: 'kg', cmax: '', cnat: '' }, aware: '', awareSource: '' });
+    }
+    return newCarbonSource(groupId, catId);
+  }
+  function newCarbonSource(groupId, catId) {
     const cat = catId ? S.byId[catId] : null;
     const method = cat && cat.electricity ? 'electricity' : project.settings.defaultMethod || 'library';
     return {
@@ -166,7 +188,7 @@
     ui.navOpen = false;
     if (!state.ready) return;
     if (state.configError) return renderSetupError();
-    if (!state.session && !AUTH_ROUTES.includes(r.name) && r.name !== 'ayuda') return go('#/ingresar');
+    if (!state.session && !AUTH_ROUTES.includes(r.name) && r.name !== 'ayuda' && r.name !== 'p') return go('#/ingresar');
     if (state.session && ['ingresar', 'registro', 'recuperar'].includes(r.name)) return go('#/clientes');
     if (!r.name) return go(state.session ? '#/clientes' : '#/ingresar');
     try {
@@ -174,6 +196,7 @@
       if (r.name === 'cliente') await loadClient(r.a, true);
       if (r.name === 'huella') await loadFootprint(r.a);
       if (r.name === 'cuenta') await loadAccount();
+      if (r.name === 'p') await loadPublic(r.a);
       if (r.name === 'cuenta') { ui.form = {}; ui.issuer = null; }
       if (r.name === 'cliente' && r.b === 'datos') ui.form = { ...state.client };
       if (r.name === 'huella' && state.fp && ui.lastFp !== state.fp.id) { ui.lastFp = state.fp.id; ui.groupFilter = ''; }
@@ -203,6 +226,7 @@
       state.fp = { ...row, data: undefined };
       project = migrateProject(row.data, row.type, row.period_year);
       state.versions = await DB.footprints.versions(id);
+      state.links = null;
       ui.open = {};
     }
   }
@@ -269,8 +293,12 @@
       ['datos', 'Producto y límites'], ['grupos', 'Etapas del ciclo de vida'], ['fuentes', 'Fuentes y datos'], ['resultados', 'Resultados'],
       ['sensibilidad', 'Sensibilidad'], ['mejora', 'Hotspots y plan de mejora'], ['calidad', 'Calidad y validación'], ['informe', 'Informe'],
     ],
+    hidrica: [
+      ['datos', 'Objetivo y período'], ['cuencas', 'Instalaciones y cuencas'], ['fuentes', 'Fuentes y datos'], ['resultados', 'Resultados'],
+      ['mejora', 'Hotspots y plan de mejora'], ['calidad', 'Calidad y validación'], ['informe', 'Informe'],
+    ],
   };
-  const principlesFor = () => (project.type === 'producto' ? S.PRODUCT_PRINCIPLES : S.PRINCIPLES);
+  const principlesFor = () => (project.type === 'producto' ? S.PRODUCT_PRINCIPLES : project.type === 'hidrica' ? W.PRINCIPLES : S.PRINCIPLES);
   function stepDone(id, t) {
     const p = project;
     switch (id) {
@@ -280,6 +308,7 @@
         return !!(p.purpose.objective && p.purpose.responsible);
       case 'limites-org': return p.groups.length > 0 && p.groups.every((g) => g.name && g.region);
       case 'grupos': return p.groups.length > 0 && p.groups.every((g) => g.name);
+      case 'cuencas': return p.groups.length > 0 && p.groups.every((g) => g.name && g.basin && String(g.aware ?? '') !== '');
       case 'limites-informe': return boundaryIssues().length === 0;
       case 'periodo': return !!(p.period.start && p.period.end && p.baseYear.year);
       case 'fuentes': return p.sources.length > 0 && !p.sources.some((s) => t.validations[s.id] && t.validations[s.id].level === 'error');
@@ -332,7 +361,7 @@
     const nav = document.getElementById('steps-nav');
     const main = document.getElementById('main');
     const inFootprint = r.name === 'huella' && project && state.fp;
-    layout.className = 'layout' + (inFootprint ? '' : ' no-nav') + (AUTH_ROUTES.includes(r.name) ? ' auth' : '');
+    layout.className = 'layout' + (inFootprint ? '' : ' no-nav') + (AUTH_ROUTES.includes(r.name) ? ' auth' : '') + (r.name === 'p' ? ' public' : '');
     if (override) { nav.innerHTML = ''; main.innerHTML = override; renderModal(); return; }
     let html = '';
     if (AUTH_ROUTES.includes(r.name)) html = renderAuth(r.name);
@@ -340,6 +369,7 @@
     else if (r.name === 'cliente') html = renderClient(r.b || 'huellas');
     else if (r.name === 'cuenta') html = renderAccount();
     else if (r.name === 'ayuda') html = renderHelp();
+    else if (r.name === 'p') html = renderPublic();
     else if (inFootprint) html = renderFootprint(r.b || 'datos');
     main.innerHTML = html;
     if (inFootprint) renderStepsNav(r.b || 'datos'); else nav.innerHTML = '';
@@ -355,13 +385,18 @@
   window.addEventListener('resize', syncTopbarHeight);
   function renderTopbar(r) {
     const top = document.getElementById('topbar');
+    if (r.name === 'p') {
+      const iss = state.publicReport && state.publicReport.data ? state.publicReport.data.issuer || {} : {};
+      top.innerHTML = `<div class="brand"><span class="brand-mark" aria-hidden="true"></span><div><div class="brand-title">${esc(iss.company || 'Huella de Carbono')}</div><div class="brand-sub">${state.publicReport && state.publicReport.data && state.publicReport.data.project && state.publicReport.data.project.type === 'hidrica' ? 'Declaración de huella hídrica' : 'Declaración de huella de carbono'}</div></div></div>`;
+      return;
+    }
     const logged = !!state.session;
     const inFootprint = r.name === 'huella' && project && state.fp;
     top.innerHTML = `
       ${inFootprint ? '<button class="icon-btn menu-btn" data-action="toggle-nav" aria-label="Abrir pasos">☰</button>' : ''}
       <a class="brand" href="#/clientes">
         <span class="brand-mark" aria-hidden="true"></span>
-        <div><div class="brand-title">Huella de Carbono</div><div class="brand-sub">GHG Protocol · ISO 14064 · ISO 14067 · ISO 20121</div></div>
+        <div><div class="brand-title">Huella de Carbono</div><div class="brand-sub">GHG Protocol · ISO 14064 · ISO 14067 · ISO 20121 · ISO 14046</div></div>
       </a>
       ${logged ? `<div class="topbar-actions">
         ${inFootprint ? `<span id="save-status" class="save-status">${esc(ui.saveStatus)}</span>
@@ -511,7 +546,7 @@
   function renderFootprintList() {
     const list = state.footprints;
     return `
-      <div class="row" style="margin:16px 0"><span class="grow muted small">Las huellas de organización, evento y producto tienen objetos de estudio y límites distintos: <strong>nunca se suman entre sí</strong>.</span>
+      <div class="row" style="margin:16px 0"><span class="grow muted small">Las huellas de organización, evento, producto e hídrica tienen objetos de estudio, límites o unidades distintos: <strong>nunca se suman entre sí</strong>.</span>
         <button class="btn ghost" data-action="import-open" data-client="${state.client.id}">Importar desde Excel</button>
         <button class="btn" data-action="new-footprint">+ Nueva huella</button></div>
       ${!list.length ? '<div class="card empty">Este cliente todavía no tiene huellas.</div>' : ''}
@@ -519,11 +554,11 @@
         <thead><tr><th>Huella</th><th>Tipo</th><th>Período</th><th>Estado</th><th class="num">Completitud</th><th class="num">Total</th><th></th></tr></thead>
         <tbody>${list.map((f) => `<tr>
           <td><a href="#/huella/${f.id}/datos"><strong>${esc(f.name)}</strong></a><div class="muted small">Modificada ${fmtDate(f.updated_at)}</div></td>
-          <td><span class="badge ${f.type === 'organizacion' ? 's1' : f.type === 'evento' ? 's2' : 's3'}">${S.FOOTPRINT_TYPES[f.type].short}</span></td>
+          <td><span class="badge ${typeBadge(f.type)}">${S.FOOTPRINT_TYPES[f.type].short}</span></td>
           <td>${esc(f.period_year || '—')}</td>
           <td>${f.status === 'emitido' ? '<span class="badge ok">Emitida</span>' : '<span class="badge">Borrador</span>'}</td>
           <td class="num">${fmtN(num(f.completeness) * 100, 0)}%</td>
-          <td class="num">${f.total_kg != null ? fmtT(f.total_kg) + ' t' : '—'}${num(f.completeness) < 1 && f.total_kg ? ' <span class="badge warn">parcial</span>' : ''}</td>
+          <td class="num">${f.total_kg != null ? (f.type === 'hidrica' ? fmtM(f.total_kg) + ' m³ eq' : fmtT(f.total_kg) + ' t') : '—'}${num(f.completeness) < 1 && f.total_kg ? ' <span class="badge warn">parcial</span>' : ''}</td>
           <td class="num"><button class="btn danger small" data-action="delete-footprint" data-id="${f.id}" data-name="${esc(f.name)}">Eliminar</button></td>
         </tr>`).join('')}</tbody></table>` : ''}</div>`;
   }
@@ -545,7 +580,7 @@
         'factor:importados': `${d.cantidad} factores importados`,
         'huella:creada': `Huella creada: ${d.nombre} (${d.tipo})`, 'huella:eliminada': `Huella eliminada: ${d.nombre}`,
         'huella:estado_emitido': `Huella emitida · total ${d.total_kg != null ? fmtT(d.total_kg) + ' t' : '—'}`, 'huella:estado_borrador': 'Huella vuelta a borrador por modificaciones',
-        'huella:calculo': `Cálculo ejecutado · completitud ${fmtN(num(d.completitud) * 100, 0)}% · ${fmtT(d.total_kg)} t`,
+        'huella:calculo': `Cálculo ejecutado · completitud ${fmtN(num(d.completitud) * 100, 0)}% · ${d.unidad === 'm3eq' ? fmtM(d.total_kg) + ' m³ eq' : fmtT(d.total_kg) + ' t'}`,
         'huella:informe_emitido': `Informe emitido · versión ${d.version}`, 'huella:informe_descargado': `Informe Word descargado${d.borrador ? ' (borrador)' : d.version ? ' · versión ' + d.version : ''}`,
         'fuente:agregada': `Fuente agregada: ${d.descripcion || ''}`, 'fuente:eliminada': `Fuente eliminada: ${d.descripcion || ''}`,
       };
@@ -562,7 +597,7 @@
   function renderLibrary() {
     const lib = state.lib;
     return `
-      <div class="callout" style="margin-top:16px"><p>Factores de emisión propios de este cliente, en <strong>kgCO₂e por unidad de actividad</strong>. Al cargar las fuentes elegís, para cada una, si usás un factor de esta biblioteca o uno oficial de Climatiq. Cada cambio de valor queda registrado en el historial.</p></div>
+      <div class="callout" style="margin-top:16px"><p>Factores propios de este cliente. Los de <strong>emisiones</strong> se expresan en kgCO₂e por unidad de actividad; los de <strong>agua</strong> (para la huella hídrica), en litros de agua consumida por unidad de actividad. Al cargar las fuentes elegís, para cada una, si usás un factor de esta biblioteca o uno oficial de Climatiq. Cada cambio de valor queda registrado en el historial.</p></div>
       <div class="row" style="margin-bottom:12px">
         <button class="btn" data-action="new-factor">+ Nuevo factor</button>
         <button class="btn ghost" data-action="paste-factors">Pegar desde Excel</button>
@@ -570,10 +605,11 @@
       </div>
       ${!lib.length ? '<div class="card empty">La biblioteca está vacía. Podés cargar factores uno por uno o pegar la tabla "Biblioteca_FE" directamente desde Excel.</div>' : `
       <div class="card table-wrap" style="padding:0"><table>
-        <thead><tr><th>Código</th><th>Actividad</th><th class="num">Factor</th><th>Unidad</th><th>Fuente</th><th>Año</th><th></th></tr></thead>
+        <thead><tr><th>Código</th><th>Actividad</th><th>Magnitud</th><th class="num">Factor</th><th>Unidad</th><th>Fuente</th><th>Año</th><th></th></tr></thead>
         <tbody>${lib.map((f) => `<tr>
           <td><strong>${esc(f.code)}</strong></td><td>${esc(f.name)}${f.notes ? `<div class="muted small">${esc(f.notes)}</div>` : ''}</td>
-          <td class="num">${fmtN(f.value, 6)}</td><td class="nowrap">kgCO₂e/${esc(Un.label(f.activity_unit))}</td>
+          <td>${W.isWaterFactor(f) ? '<span class="badge water">Agua</span>' : '<span class="badge">Emisiones</span>'}</td>
+          <td class="num">${fmtN(f.value, 6)}</td><td class="nowrap">${W.isWaterFactor(f) ? 'L de agua' : 'kgCO₂e'}/${esc(Un.label(f.activity_unit))}</td>
           <td>${esc(f.source || '')}${!f.source ? '<span class="badge warn">sin fuente</span>' : ''}</td><td>${esc(f.year || '')}</td>
           <td class="num nowrap"><button class="btn ghost small" data-action="edit-factor" data-id="${f.id}">Editar</button> <button class="btn danger small" data-action="delete-factor" data-id="${f.id}">Eliminar</button></td>
         </tr>`).join('')}</tbody></table></div>`}`;
@@ -589,8 +625,9 @@
           ${field('Actividad / gas', 'ui.form.name', { required: true, placeholder: 'Gas natural' })}
         </div>
         <div class="grid" style="margin-top:12px">
-          ${field('Factor (kgCO₂e por unidad)', 'ui.form.value', { type: 'number', step: 'any', required: true })}
-          ${field('Unidad de actividad', 'ui.form.activity_unit', { type: 'select', options: [['', 'Elegí…'], ...unitOptions()] , help: 'El factor se expresa en kgCO₂e por esta unidad.' })}
+          ${field('Magnitud', 'ui.form.magnitude', { type: 'select', rerender: true, options: [['co2e', 'Emisiones (kgCO₂e)'], ['agua', 'Agua (L consumidos)']], help: 'Los de agua solo se usan en huellas hídricas.' })}
+          ${field(f.magnitude === 'agua' ? 'Factor (L de agua por unidad)' : 'Factor (kgCO₂e por unidad)', 'ui.form.value', { type: 'number', step: 'any', required: true })}
+          ${field('Unidad de actividad', 'ui.form.activity_unit', { type: 'select', options: [['', 'Elegí…'], ...unitOptions()] , help: f.magnitude === 'agua' ? 'El factor se expresa en litros de agua consumida por esta unidad.' : 'El factor se expresa en kgCO₂e por esta unidad.' })}
         </div>
         <div class="grid" style="margin-top:12px">
           ${field('Fuente / referencia', 'ui.form.source', { placeholder: 'Ej. Secretaría de Energía 2024, IPCC 2006, proveedor', help: 'Obligatoria para la transparencia del informe.' })}
@@ -731,7 +768,7 @@
     nav.innerHTML = `
       <div class="nav-head"><a href="#/cliente/${state.client.id}" class="muted small">← ${esc(state.client.name)}</a>
         <div class="nav-title">${esc(state.fp.name)}</div>
-        <span class="badge ${project.type === 'organizacion' ? 's1' : project.type === 'evento' ? 's2' : 's3'}">${S.FOOTPRINT_TYPES[project.type].name}</span>
+        <span class="badge ${typeBadge(project.type)}">${S.FOOTPRINT_TYPES[project.type].name}</span>
         ${state.fp.status === 'emitido' ? ' <span class="badge ok">Emitida</span>' : ''}
       </div>
       ${steps.map(([id, title], i) => `<a class="step-link${id === cur ? ' active' : ''}${stepDone(id, t) ? ' done' : ''}" href="#/huella/${state.fp.id}/${id}">
@@ -754,7 +791,7 @@
 
   function renderFootprint(step) {
     const map = {
-      datos: renderDatos, 'limites-org': renderLimitesOrg, grupos: renderGrupos, 'limites-informe': renderLimitesInf, periodo: renderPeriodo,
+      datos: renderDatos, 'limites-org': renderLimitesOrg, grupos: renderGrupos, cuencas: renderCuencas, 'limites-informe': renderLimitesInf, periodo: renderPeriodo,
       fuentes: renderFuentes, resultados: renderResultados, mejora: renderMejora, escenarios: renderEscenarios, gestion: renderGestion, sensibilidad: renderSensibilidad,
       calidad: renderCalidad, informe: renderInforme,
     };
@@ -802,6 +839,17 @@
           </div>
           <div style="margin-top:14px">${field('Exclusiones del límite y su justificación', 'p.event.exclusions', { type: 'textarea', placeholder: 'Ej. Alojamiento de asistentes: fuera del límite por falta de datos (<5% estimado).' })}</div>
         </div>${purposeCard()}`;
+    }
+    if (p.type === 'hidrica') {
+      return stepHead(1, 'Objetivo, período y alcance', 'ISO 14046 pide definir el objetivo, los usuarios, los límites y el período antes de inventariar. La huella hídrica de la organización suma el agua que usa directamente y la de su cadena de suministro.') +
+        `<div class="callout"><p><strong>${esc(state.client.name)}</strong>${state.client.cuit ? ' · CUIT ' + esc(S.formatCuit(state.client.cuit)) : ''}${state.client.sector ? ' · ' + esc(state.client.sector) : ''}. <a href="#/cliente/${state.client.id}/datos">Editar ficha del cliente</a></p></div>
+        <div class="card"><h2>Período</h2><div class="grid">
+          ${field('Año', 'p.period.year', { type: 'number', step: 1 })}
+          ${field('Inicio', 'p.period.start', { type: 'date' })}
+          ${field('Fin', 'p.period.end', { type: 'date' })}
+          ${field('Uso previsto', 'p.purpose.intendedUse', { type: 'select', options: [['', 'Elegí…'], ['internal', 'Gestión interna'], ['public', 'Comunicación pública / reporte de sostenibilidad (GRI 303)'], ['program', 'Programa voluntario (CDP Water, etc.)'], ['regulatory', 'Requisito regulatorio o de clientes']] })}
+        </div></div>${purposeCard()}
+        <div class="callout"><p><strong>Qué mide esta huella.</strong> El <strong>inventario</strong> separa el agua azul (red, pozo, río o acequia que se consume), la verde (lluvia que usa la vegetación propia) y la gris (dilución de los efluentes). La <strong>huella de escasez</strong> (ISO 14046) multiplica el agua azul consumida por el factor AWARE de la cuenca donde se consume: un m³ en una zona árida pesa más que en una húmeda. Es el indicador principal del informe.</p></div>`;
     }
     if (p.type === 'producto') {
       return stepHead(1, 'Producto, unidad declarada y límites', 'ISO 14067 exige definir la unidad declarada o funcional, el límite del sistema y las reglas de asignación antes de cuantificar.') + `
@@ -878,6 +926,31 @@
       </div>`;
   }
 
+  // ---------------- Paso: instalaciones y cuencas (hídrica) ----------------
+  function renderCuencas() {
+    return stepHead(stepNum('cuencas'), 'Instalaciones y cuencas', 'Cada instalación toma agua de una cuenca. El factor AWARE de esa cuenca convierte los m³ consumidos en la huella de escasez (m³ equivalentes mundiales).') + `
+      <div class="callout"><p>${esc(W.AWARE_INFO)} En cada fuente indirecta (electricidad, combustibles, compras) podés cargar el factor de la región donde se consume esa agua; si no, se usa el de la instalación.</p></div>
+      <div class="card">
+        <div class="card-head"><h2>Instalaciones</h2><button class="btn small" data-action="add-group">+ Agregar instalación</button></div>
+        ${project.groups.map((g, i) => {
+          const used = project.sources.filter((s) => s.groupId === g.id).length;
+          return `<div class="scope-box" style="margin-bottom:10px">
+          <div class="grid">
+            ${field('Nombre', `p.groups.${i}.name`)}
+            ${field('Provincia', `p.groups.${i}.province`, { type: 'select', options: [['', '—'], ...S.PROVINCES.map((x) => [x, x])] })}
+            ${field('Cuenca o subcuenca', `p.groups.${i}.basin`, { placeholder: 'Ej. Río San Juan' })}
+            ${field('Factor AWARE de la cuenca', `p.groups.${i}.aware`, { type: 'number', min: 0.1, step: 'any', rerender: true, help: 'm³ eq mundiales por m³ consumido (0,1 a 100).' })}
+          </div>
+          <div class="grid two" style="margin-top:12px">
+            ${field('Fuente del factor AWARE', `p.groups.${i}.awareSource`, { placeholder: 'Ej. WULCA AWARE v1.2, factor anual de la cuenca, sin uso agrícola' })}
+            ${field('Domicilio', `p.groups.${i}.address`)}
+          </div>
+          <div class="row" style="margin-top:8px">${String(g.aware ?? '') === '' ? '<span class="badge warn">Falta el factor AWARE</span>' : `<span class="badge ok">AWARE ${fmtN(g.aware, 2)}</span>`}<span class="badge">${used} fuente(s)</span><span class="grow"></span><button class="btn danger small" data-action="remove-group" data-id="${g.id}">Eliminar</button></div>
+        </div>`;
+        }).join('')}
+      </div>`;
+  }
+
   // ---------------- Paso: límites de informe (org) ----------------
   function catRow(cat) {
     const base = `p.boundaries.categories.${cat.id}`;
@@ -937,6 +1010,29 @@
     const sections = groups.filter((g) => !ui.groupFilter || g.id === ui.groupFilter).map((g) => ({ g, items: shown.filter((s) => s.groupId === g.id) }));
     const orphan = shown.filter((s) => !groups.some((g) => g.id === s.groupId));
     const errCount = p.sources.filter((s) => t.validations[s.id].level === 'error').length;
+    if (isWater(p)) {
+      const waterLib = state.lib.filter(W.isWaterFactor);
+      return stepHead(stepNum('fuentes'), 'Fuentes de agua y datos', 'Por cada uso de agua: decidí si se incluye y cargá el dato. El agua <strong>directa</strong> se carga como volumen extraído y devuelto; el <strong>agua gris</strong>, con la carga contaminante; el agua <strong>indirecta</strong>, como dato de actividad × factor de agua de la biblioteca (L por unidad).') + `
+        ${!waterLib.length ? `<div class="callout warn"><p>La biblioteca de ${esc(state.client.name)} no tiene factores de agua. Los necesitás para las fuentes indirectas (electricidad, combustibles, compras). <a href="#/cliente/${state.client.id}/factores">Cargalos</a> con magnitud <strong>Agua</strong>.</p></div>` : ''}
+        <div class="card">
+          <div class="card-head"><h2>Agregar fuente</h2>${completenessBadge(t)}</div>
+          <div class="grid">
+            <label class="field"><span>${T.groupName}</span><select id="new-group">${groups.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select></label>
+            <label class="field" style="grid-column: span 2"><span>Categoría</span><select id="new-cat">${Object.entries(W.KIND).map(([k, l]) => `<optgroup label="${l}">${W.CATEGORIES.filter((c) => c.kind === k).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+            <div class="field"><span>&nbsp;</span><button class="btn" data-action="add-source">+ Agregar fuente</button></div>
+          </div>
+        </div>
+        <div class="row" style="margin-bottom:12px">
+          <label class="field" style="width:260px"><span>Filtrar por ${T.groupName.toLowerCase()}</span><select data-bind="ui.groupFilter" data-rerender><option value="">Todas</option>${groups.map((g) => `<option value="${g.id}"${ui.groupFilter === g.id ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>
+          <span class="grow"></span>
+          ${errCount ? `<span class="badge err">${errCount} con errores</span>` : ''}
+          <button class="btn" data-action="calculate">Guardar cálculo</button>
+        </div>
+        <p class="muted small">El cálculo de agua es local y se actualiza solo mientras cargás los datos. <strong>Guardar cálculo</strong> lo deja registrado en el historial.</p>
+        ${!p.sources.length ? '<div class="card empty">Todavía no hay fuentes.</div>' : ''}
+        ${sections.filter((x) => x.items.length).map((x) => `<h2 class="group-title">${esc(x.g.name)} <span class="muted small">${fmtM(t.byGroupM3[x.g.id] || 0)} m³ · ${fmtM(t.byGroup[x.g.id] || 0)} m³ eq</span></h2>${x.items.map((s) => renderSource(s, t)).join('')}`).join('')}
+        ${orphan.length ? `<h2 class="group-title">Sin ${T.groupName.toLowerCase()}</h2>${orphan.map((s) => renderSource(s, t)).join('')}` : ''}`;
+    }
     return stepHead(stepNum('fuentes'), 'Fuentes de emisión y datos de actividad', 'Por cada fuente: decidí si se incluye, cargá el dato de actividad y elegí el factor: de la <strong>biblioteca del cliente</strong> o <strong>oficial de Climatiq</strong>. La app valida unidades y datos al instante.') + `
       ${!state.lib.length ? `<div class="callout warn"><p>La biblioteca de factores de ${esc(state.client.name)} está vacía. <a href="#/cliente/${state.client.id}/factores">Cargala</a> o usá factores de Climatiq.</p></div>` : ''}
       <div class="card">
@@ -971,11 +1067,95 @@
     if (v.level === 'error') return '<span class="badge err">Inválida</span>';
     if (s.error) return '<span class="badge err">Error</span>';
     const row = t.rows.find((r) => r.s.id === s.id && !r.derived);
+    if (row && isWater()) return `<span class="badge ok">${fmtM(row.m3)} m³ ${row.color}${row.color === 'azul' ? ` · ${fmtM(row.kg)} m³ eq` : ''}</span>${v.level === 'warn' ? ' <span class="badge warn">!</span>' : ''}`;
     if (row) return `<span class="badge ok">${fmtK(row.kg)} kgCO₂e</span>${v.level === 'warn' ? ' <span class="badge warn">!</span>' : ''}`;
     return '<span class="badge">Listo para calcular</span>';
   }
 
+  // ---------------- Fuente de agua ----------------
+  function renderWaterSource(s, t) {
+    const i = project.sources.indexOf(s);
+    const P = `p.sources.${i}`;
+    const cat = W.byId[s.catId];
+    const open = !!ui.open[s.id];
+    const v = t.validations[s.id];
+    const row = t.rows.find((r) => r.s.id === s.id);
+    const volOpts = Un.sameDimUnits('m3').map((u) => [u, Un.label(u)]);
+    let body = '';
+    if (open) {
+      let inputs = '';
+      if (cat && cat.method === 'volume') {
+        const green = cat.color === 'verde';
+        inputs = `<div class="grid">
+            ${field(green ? 'Agua verde evapotranspirada' : 'Volumen extraído', `${P}.water.withdrawal`, { type: 'number', min: 0, step: 'any' })}
+            ${field('Unidad', `${P}.water.wUnit`, { type: 'select', rerender: true, options: volOpts })}
+            ${green ? '' : field('Volumen devuelto a la misma cuenca', `${P}.water.returned`, { type: 'number', min: 0, step: 'any', help: 'Vertido a cloaca o cauce de la misma cuenca. Vacío = 0.' })}
+            ${green ? '' : field('Unidad', `${P}.water.rUnit`, { type: 'select', rerender: true, options: volOpts })}
+          </div>
+          ${green ? '' : `<div style="margin-top:12px">${field('Destino de la devolución', `${P}.returnNote`, { placeholder: 'Ej. Cloaca de OSSE, tratada y vertida al río San Juan' })}</div>`}`;
+      } else if (cat && cat.method === 'grey') {
+        inputs = `<div class="grid">
+            ${field('Contaminante crítico', `${P}.grey.pollutant`, { placeholder: 'DBO, nitrógeno total, fósforo…' })}
+            ${field('Carga vertida en el período', `${P}.grey.load`, { type: 'number', min: 0, step: 'any', help: 'Volumen vertido × concentración medida.' })}
+            ${field('Unidad', `${P}.grey.loadUnit`, { type: 'select', options: Un.sameDimUnits('kg').map((u) => [u, Un.label(u)]) })}
+          </div>
+          <div class="grid" style="margin-top:12px">
+            ${field('Concentración máxima admisible (mg/L)', `${P}.grey.cmax`, { type: 'number', min: 0, step: 'any', help: 'Límite de vertido o estándar de calidad del cuerpo receptor.' })}
+            ${field('Concentración natural del receptor (mg/L)', `${P}.grey.cnat`, { type: 'number', min: 0, step: 'any', help: 'Sin dato: 0 (hipótesis conservadora).' })}
+          </div>
+          <p class="muted small">Agua gris = carga ÷ (Cmáx − Cnat). Se calcula para cada contaminante y se informa el mayor; se informa aparte y no entra en la huella de escasez.</p>`;
+      } else if (cat) {
+        inputs = renderLibraryInputs(s, P);
+      }
+      const ownAware = cat && cat.color === 'azul' ? `<div class="grid" style="margin-top:12px">
+          ${field(cat.kind === 'indirecta' ? 'Factor AWARE de la región de origen' : 'Factor AWARE propio (opcional)', `${P}.aware`, { type: 'number', min: 0.1, step: 'any', rerender: true, placeholder: (() => { const g = project.groups.find((x) => x.id === s.groupId); return g && String(g.aware ?? '') !== '' ? 'Instalación: ' + fmtN(g.aware, 2) : 'Sin factor'; })(), help: cat.kind === 'indirecta' ? 'Donde se consume esta agua (por ejemplo, el promedio del país para la red eléctrica).' : 'Vacío: se usa el de la instalación.' })}
+          <div style="grid-column: span 2">${field('Fuente del factor AWARE', `${P}.awareSource`, { placeholder: 'Ej. WULCA AWARE, promedio anual de Argentina, sin uso agrícola' })}</div>
+        </div>` : '';
+      body = `<div class="source-body">
+        <div class="grid" style="margin-top:12px">
+          ${field('Descripción', `${P}.description`)}
+          ${field('Instalación', `${P}.groupId`, { type: 'select', rerender: true, options: project.groups.map((g) => [g.id, g.name]) })}
+          ${field('Categoría', `${P}.catId`, { type: 'select', rerender: true, options: Object.entries(W.KIND).map(([k, l]) => ({ group: l, options: W.CATEGORIES.filter((c) => c.kind === k).map((c) => [c.id, c.name]) })) })}
+        </div>
+        ${cat ? `<p class="muted small" style="margin-top:8px">${esc(cat.desc)} <strong>Datos típicos:</strong> ${esc(cat.data)}</p>` : ''}
+        <div class="grid" style="margin-top:12px">
+          ${field('¿Se incluye?', `${P}.include`, { type: 'select', rerender: true, options: [['yes', 'Sí'], ['no', 'No (excluida)'], ['pending', 'Pendiente de decidir']] })}
+          <div style="grid-column: span 2">${field(s.include === 'no' ? 'Justificación de la exclusión (obligatoria)' : 'Límite y justificación', `${P}.justification`, { placeholder: s.include === 'no' ? 'Ej. No hay riego: la sede no tiene jardín.' : 'Por qué está dentro del límite' })}</div>
+        </div>
+        ${s.include === 'no' ? `<div style="margin-top:12px">${field('Plan de mejora de la información', `${P}.improvement`, { placeholder: 'Ej. Instalar un medidor en el pozo para el próximo período.' })}</div>` : ''}
+        ${s.include !== 'no' ? `
+          <h3 style="margin-top:18px">${cat && cat.method === 'library' ? 'Dato de actividad y factor de agua' : 'Volúmenes'}</h3>
+          ${inputs}${ownAware}
+          <h3 style="margin-top:18px">Trazabilidad y calidad del dato</h3>
+          <div class="grid">
+            ${field('Evidencia documental', `${P}.evidence`, { placeholder: 'Ej. Facturas de OSSE 2026' })}
+            ${field('Responsable del dato (custodio)', `${P}.custodian`, { placeholder: 'Ej. Administración' })}
+            ${field('Tipo de dato', `${P}.quality.method`, { type: 'select', rerender: true, options: Object.entries(S.DATA_METHODS) })}
+            ${field('Incertidumbre del dato (±%)', `${P}.quality.uActivity`, { type: 'number', min: 0, step: 'any' })}
+            ${field('Incertidumbre del factor (±%)', `${P}.quality.uFactor`, { type: 'number', min: 0, step: 'any', placeholder: 'auto' })}
+          </div>
+          <div class="grid two" style="margin-top:12px">
+            ${field('Calidad / supuestos', `${P}.assumptions`, { type: 'textarea', placeholder: 'Ej. 25% del consumo de la casa asignado a la empresa.' })}
+            ${field('Observaciones', `${P}.notes`, { type: 'textarea' })}
+          </div>` : ''}
+        ${row ? `<div class="calc-preview" style="margin-top:12px">${row.withdrawal != null && cat.method === 'volume' && cat.color === 'azul' ? `${fmtM(row.withdrawal)} m³ extraídos − ${fmtM(row.returned)} m³ devueltos = ` : ''}<strong>${fmtM(row.m3)} m³ de agua ${row.color}</strong>${row.aware ? ` × AWARE ${fmtN(row.aware.value, 2)} = <strong>${fmtM(row.kg)} m³ eq</strong>` : ''}</div>` : ''}
+        ${validationPanel(v)}
+        <div class="row" style="margin-top:12px"><span class="grow"></span>
+          <button class="btn ghost small" data-action="dup-source" data-id="${s.id}">Duplicar</button>
+          <button class="btn danger small" data-action="remove-source" data-id="${s.id}">Eliminar</button></div>
+      </div>`;
+    }
+    return `<div class="source${v.level === 'error' && s.include !== 'no' ? ' invalid' : ''}">
+      <div class="source-head" data-action="toggle-source" data-id="${s.id}">
+        <span aria-hidden="true">${open ? '▾' : '▸'}</span>
+        <span class="title">${esc(s.description || '(sin descripción)')}</span>
+        ${cat ? `<span class="badge ${{ azul: 'water', verde: 'wgreen', gris: 'wgrey' }[cat.color]}">${cat.kind === 'directa' ? 'Directa' : 'Indirecta'} · ${esc(W.COLORS[cat.color].name)}</span>` : ''}
+        <span class="status-slot">${sourceStatus(s, t)}</span>
+      </div>${body}</div>`;
+  }
+
   function renderSource(s, t) {
+    if (isWater()) return renderWaterSource(s, t);
     const i = project.sources.indexOf(s);
     const P = `p.sources.${i}`;
     const isOrg = project.type === 'organizacion';
@@ -1050,15 +1230,19 @@
 
   function renderLibraryInputs(s, P) {
     const f = C.libFactor(state.lib, s.libraryFactorId);
-    const opts = [['', state.lib.length ? 'Elegí un factor…' : 'La biblioteca está vacía'], ...state.lib.map((x) => [x.id, `${x.code} — ${x.name} (${fmtN(x.value, 6)} kgCO₂e/${Un.label(x.activity_unit)})`])];
-    const calc = f && s.quantity !== '' ? C.libraryEmission(s, state.lib) : null;
+    const water = isWater();
+    const fu = water ? 'L de agua' : 'kgCO₂e';
+    const pool = state.lib.filter((x) => (water ? W.isWaterFactor(x) : !W.isWaterFactor(x)));
+    const opts = [['', pool.length ? 'Elegí un factor…' : water ? 'No hay factores de agua en la biblioteca' : 'La biblioteca está vacía'], ...pool.map((x) => [x.id, `${x.code} — ${x.name} (${fmtN(x.value, 6)} ${fu}/${Un.label(x.activity_unit)})`])];
+    if (f && !pool.includes(f)) opts.push([f.id, `${f.code} — ${f.name} (otra magnitud)`]);
+    const calc = !water && f && s.quantity !== '' ? C.libraryEmission(s, state.lib) : null;
     return `<div class="grid">
         <div style="grid-column: span 2">${field('Factor de la biblioteca', `${P}.libraryFactorId`, { type: 'select', rerender: true, options: opts })}</div>
         ${field('Dato de actividad', `${P}.quantity`, { type: 'number', step: 'any', min: 0 })}
         ${field('Unidad del dato', `${P}.unit`, { type: 'select', rerender: true, options: [['', 'Elegí…'], ...unitOptions(f && f.activity_unit)] })}
       </div>
       <div class="row" style="margin-top:8px">
-        <button class="btn ghost small" data-action="new-factor-inline" data-id="${s.id}">+ Nuevo factor en la biblioteca</button>
+        <button class="btn ghost small" data-action="new-factor-inline" data-id="${s.id}">+ Nuevo factor ${water ? 'de agua ' : ''}en la biblioteca</button>
         <span class="grow"></span>
         ${calc && !calc.error ? `<span class="calc-preview">${fmtN(s.quantity, 4)} ${esc(Un.label(s.unit))}${s.unit !== f.activity_unit ? ` = ${fmtN(calc.qtyConverted, 4)} ${esc(Un.label(f.activity_unit))}` : ''} × ${fmtN(f.value, 6)} = <strong>${fmtK(calc.kg)} kgCO₂e</strong></span>` : ''}
       </div>`;
@@ -1107,6 +1291,15 @@
   }
 
   async function calculateAll() {
+    if (isWater()) {
+      const t = C.compute(project, state.lib);
+      if (!t.counts.complete) { toast('No hay fuentes válidas. Revisá los errores de validación.', true); render(); return; }
+      await saveFootprint(true);
+      audit('calculo', { completitud: t.completeness, total_kg: t.total, unidad: 'm3eq', fuentes: t.counts.complete });
+      render();
+      toast(t.completeness < 1 ? `Cálculo guardado. Completitud ${fmtN(t.completeness * 100, 0)}%: el total es PARCIAL.` : 'Cálculo guardado: 100% de las fuentes.');
+      return;
+    }
     const ctx = { project, lib: state.lib };
     const todo = project.sources.filter((s) => s.include === 'yes' && C.validateSource(s, ctx).level !== 'error');
     if (!todo.length) { toast('No hay fuentes válidas para calcular. Revisá los errores de validación.', true); render(); return; }
@@ -1179,9 +1372,44 @@
   }
   function partialBanner(t) {
     if (!t.isPartial) return '<div class="callout"><p>✓ Inventario completo: todas las fuentes incluidas están calculadas y validadas.</p></div>';
-    return `<div class="callout warn"><p><strong>Resultado PARCIAL — completitud ${fmtN(t.completeness * 100, 0)}%.</strong> Faltan ${t.counts.included + t.counts.pendingDecision - t.counts.complete} fuente(s) por decidir, completar o calcular. Un total parcial sirve para trabajar, pero <strong>no se debe comunicar</strong> como la huella del ${project.type === 'organizacion' ? 'inventario' : project.type}: el principio de integridad (GHG Protocol, ISO 14064-1, ISO 14067) exige incluir todas las fuentes dentro del límite o justificar su exclusión.</p></div>`;
+    return `<div class="callout warn"><p><strong>Resultado PARCIAL — completitud ${fmtN(t.completeness * 100, 0)}%.</strong> Faltan ${t.counts.included + t.counts.pendingDecision - t.counts.complete} fuente(s) por decidir, completar o calcular. Un total parcial sirve para trabajar, pero <strong>no se debe comunicar</strong> como ${isWater() ? 'la huella hídrica' : `la huella del ${project.type === 'organizacion' ? 'inventario' : project.type}`}: el principio de integridad (${isWater() ? 'ISO 14046' : 'GHG Protocol, ISO 14064-1, ISO 14067'}) exige incluir todas las fuentes dentro del límite o justificar su exclusión.</p></div>`;
+  }
+  function renderWaterResultados() {
+    const p = project, t = C.compute(p, state.lib);
+    const tag = t.isPartial ? ' <span class="badge warn">PARCIAL</span>' : '';
+    const catEntries = Object.entries(t.byCatM3).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([id, v]) => ({ label: W.byId[id].name, v, text: `${fmtM(v)} m³`, cls: { azul: 'water', verde: 'wgreen', gris: 'wgrey' }[W.byId[id].color] }));
+    const scarEntries = Object.entries(t.byCat).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([id, v]) => ({ label: W.byId[id].name, v, text: `${fmtM(v)} m³ eq`, cls: 'water' }));
+    const groupEntries = p.groups.map((g) => ({ label: g.name, v: t.byGroup[g.id] || 0, text: `${fmtM(t.byGroup[g.id] || 0)} m³ eq` }));
+    const vol = t.volumetric || 1;
+    return stepHead(stepNum('resultados'), 'Resultados', 'Inventario = volúmenes de agua azul, verde y gris. Huella de escasez = agua azul consumida × factor AWARE de la cuenca (ISO 14046).') + `
+      <div class="row" style="margin-bottom:16px"><button class="btn" data-action="calculate">Guardar cálculo</button>${completenessBadge(t)}</div>
+      ${partialBanner(t)}
+      <div class="kpis">
+        <div class="kpi water"><div class="label">Huella de escasez${tag}</div><div class="value">${fmtM(t.total)}</div><div class="unit">m³ eq mundiales (AWARE)</div></div>
+        <div class="kpi"><div class="label">Agua azul consumida</div><div class="value">${fmtM(t.blue)}</div><div class="unit">m³ · directa ${fmtM(t.direct.blue)} · indirecta ${fmtM(t.indirect.blue)}</div></div>
+        <div class="kpi wgreen"><div class="label">Agua verde</div><div class="value">${fmtM(t.green)}</div><div class="unit">m³</div></div>
+        <div class="kpi wgrey"><div class="label">Agua gris</div><div class="value">${fmtM(t.grey)}</div><div class="unit">m³</div></div>
+      </div>
+      <div class="card"><h3>Huella volumétrica por color (${fmtM(t.volumetric)} m³)</h3><div class="stack"><div style="width:${pct(t.blue, vol)}%;background:var(--water)"></div><div style="width:${pct(t.green, vol)}%;background:var(--wgreen)"></div><div style="width:${pct(t.grey, vol)}%;background:var(--wgrey)"></div></div>
+        <div class="legend"><span><i style="background:var(--water)"></i>Azul ${fmtN(pct(t.blue, vol), 1)}%</span><span><i style="background:var(--wgreen)"></i>Verde ${fmtN(pct(t.green, vol), 1)}%</span><span><i style="background:var(--wgrey)"></i>Gris ${fmtN(pct(t.grey, vol), 1)}%</span></div>
+        <p class="muted small">Los tres colores no se suman con la huella de escasez: son indicadores distintos.</p></div>
+      <div class="grid two"><div class="card"><h3>Volumen por categoría</h3>${bars(catEntries)}</div><div class="card"><h3>Huella de escasez por categoría</h3>${bars(scarEntries)}</div></div>
+      <div class="grid two">
+        <div class="card"><h3>Agua directa (GRI 303)</h3><table><tbody>
+          <tr><td>Extracción (303-3)</td><td class="num">${fmtM(t.withdrawal)} m³</td></tr>
+          <tr><td>Vertido (303-4)</td><td class="num">${fmtM(t.returned)} m³</td></tr>
+          <tr><td>Consumo (303-5)</td><td class="num">${fmtM(t.direct.blue)} m³</td></tr></tbody></table>
+          <p class="muted small">Solo agua azul directa. El agua verde, la gris y la indirecta no forman parte de estos indicadores.</p></div>
+        <div class="card"><h3>Huella de escasez por instalación</h3>${bars(groupEntries)}</div>
+      </div>
+      <div class="card"><div class="card-head"><h3>Detalle por fuente</h3><button class="btn ghost small" data-action="export-csv">Exportar CSV</button></div>
+        <div class="table-wrap"><table><thead><tr><th>Fuente</th><th>Instalación</th><th>Color</th><th class="num">m³</th><th class="num">AWARE</th><th class="num">m³ eq</th><th class="num">±%</th></tr></thead>
+        <tbody>${t.rows.map((r) => `<tr><td>${esc(r.s.description)}<div class="muted small">${esc(r.cat.name)}</div></td><td>${esc((p.groups.find((g) => g.id === r.s.groupId) || {}).name || '—')}</td>
+          <td>${esc(W.COLORS[r.color].name)}</td><td class="num">${fmtM(r.m3)}</td><td class="num">${r.aware ? fmtN(r.aware.value, 2) : '—'}</td><td class="num">${r.aware ? fmtM(r.kg) : '—'}</td><td class="num">${fmtN(r.u, 0)}</td></tr>`).join('')}
+          <tr class="total"><td colspan="3">Total${t.isPartial ? ' (parcial)' : ''}</td><td class="num">${fmtM(t.volumetric)}</td><td></td><td class="num">${fmtM(t.total)}</td><td class="num">${fmtN(t.uncertainty, 1)}</td></tr></tbody></table></div></div>`;
   }
   function renderResultados() {
+    if (isWater()) return renderWaterResultados();
     const p = project, t = C.compute(p, state.lib);
     const tag = t.isPartial ? ' <span class="badge warn">PARCIAL</span>' : '';
     const groupEntries = p.groups.map((g) => ({ label: g.name, v: t.byGroup[g.id] || 0 }));
@@ -1304,9 +1532,11 @@
       ['Todas las fuentes con evidencia y responsable', p.sources.filter((s) => s.include === 'yes').every((s) => String(s.evidence || '').trim() && String(s.custodian || '').trim())],
       ['Factores de la biblioteca con fuente documentada', t.factors.filter((x) => x.kind === 'library').every((x) => String(x.f.source || '').trim())],
       ...(p.type === 'organizacion' ? [['Límites de informe evaluados', boundaryIssues().length === 0]] : []),
+      ...(p.type === 'hidrica' ? [['Todas las instalaciones con cuenca y factor AWARE documentados', p.groups.every((g) => g.basin && String(g.aware ?? '') !== '' && String(g.awareSource || '').trim())],
+        ['Fuentes indirectas con el factor AWARE de su región de origen', p.sources.filter((s) => s.include === 'yes' && W.byId[s.catId] && W.byId[s.catId].kind === 'indirecta').every((s) => String(s.aware ?? '') !== '')]] : []),
       ...(p.type === 'producto' ? [['Criterio de asignación en cada fuente', p.sources.filter((s) => s.include === 'yes').every((s) => String(s.allocation || '').trim())]] : []),
     ];
-    return stepHead(stepNum('calidad'), 'Calidad, validación e incertidumbre', 'La app valida coherencia de unidades, datos faltantes o negativos, factores sin fuente, cambios de factor posteriores al cálculo y posibles dobles conteos.') + `
+    return stepHead(stepNum('calidad'), 'Calidad, validación e incertidumbre', isWater() ? 'La app valida unidades, datos faltantes o negativos, devoluciones mayores que la extracción, factores AWARE faltantes o fuera de rango, factores sin fuente y posibles dobles conteos.' : 'La app valida coherencia de unidades, datos faltantes o negativos, factores sin fuente, cambios de factor posteriores al cálculo y posibles dobles conteos.') + `
       ${partialBanner(t)}
       <div class="grid two">
         <div class="card"><h2>Lista de verificación</h2><table><tbody>${checks.map(([l, ok]) => `<tr><td>${ok ? '<span class="badge ok">✓</span>' : '<span class="badge warn">Pendiente</span>'}</td><td>${l}</td></tr>`).join('')}</tbody></table></div>
@@ -1314,7 +1544,7 @@
           <div class="kpi-inline"><span>Completitud</span><strong>${fmtN(t.completeness * 100, 0)}%</strong></div><div class="meter"><div style="width:${t.completeness * 100}%"></div></div>
           <div class="kpi-inline" style="margin-top:12px"><span>Incertidumbre combinada</span><strong>±${fmtN(t.uncertainty, 1)}%</strong></div>
           <p class="muted small">Propagación de errores (IPCC 2006, vol. 1, cap. 3, enfoque 1): U = √Σ(Eᵢ·Uᵢ)² / ΣEᵢ.</p>
-          <h3>Emisiones según tipo de dato</h3>${bars(Object.entries(byMethod).map(([m, v]) => ({ label: S.DATA_METHODS[m] || m, v })))}
+          <h3>${isWater() ? 'Huella de escasez' : 'Emisiones'} según tipo de dato</h3>${bars(Object.entries(byMethod).map(([m, v]) => ({ label: S.DATA_METHODS[m] || m, v, text: isWater() ? fmtM(v) + ' m³ eq' : undefined })))}
         </div>
       </div>
       <div class="card"><h2>Validación por fuente</h2>
@@ -1352,10 +1582,11 @@
         <button class="btn ${draft ? 'ghost' : ''}" data-action="emit" ${draft ? 'disabled title="Resolvé los pendientes para emitir"' : ''}>Emitir informe (versión ${nextV})</button>
         <button class="btn ghost" data-action="print">Imprimir / PDF</button>
         <button class="btn ghost" data-action="export-csv">Exportar CSV</button>
+        <button class="btn ghost" data-action="share-open" ${state.versions.length ? '' : 'disabled title="Emití una versión para poder compartirla"'}>Compartir con QR</button>
       </div>
       ${draft ? `<div class="callout warn no-print"><p><strong>No se puede emitir todavía:</strong></p><ul>${blockers.map((b) => `<li>${esc(b)}</li>`).join('')}</ul><p>El Word se descarga marcado como <strong>BORRADOR</strong>.</p></div>` : '<div class="callout no-print"><p>✓ Listo para emitir. Al emitir se guarda una versión inmutable con los datos, factores y resultados, que queda en el historial.</p></div>'}
       ${state.versions.length ? `<div class="card no-print"><h3>Versiones emitidas</h3><table><thead><tr><th>Versión</th><th>Fecha</th><th class="num">Total</th><th></th></tr></thead><tbody>
-        ${state.versions.map((v) => `<tr><td>v${v.version}</td><td>${fmtDate(v.created_at)}</td><td class="num">${v.totals ? fmtK(v.totals.total_kg) + ' kgCO₂e' : '—'}</td><td class="num"><button class="btn ghost small" data-action="download-version" data-id="${v.id}">Descargar Word</button></td></tr>`).join('')}
+        ${state.versions.map((v) => `<tr><td>v${v.version}</td><td>${fmtDate(v.created_at)}</td><td class="num">${v.totals ? fmtV(v.totals.total_kg) + ' ' + UL() : '—'}</td><td class="num"><button class="btn ghost small" data-action="download-version" data-id="${v.id}">Descargar Word</button></td></tr>`).join('')}
       </tbody></table></div>` : ''}
       ${!state.issuer || !state.issuer.company ? '<div class="callout warn no-print"><p>Completá los <strong>datos del emisor</strong> (empresa, profesional, matrícula y certificaciones) en <a href="#/cuenta">Mi cuenta</a>: se usan en la portada, el membrete y la hoja de certificaciones.</p></div>' : ''}
       <div class="card no-print"><h3>Textos del informe (opcional)</h3><p class="muted small">Si los dejás vacíos, la app redacta la introducción y las conclusiones con los datos del estudio. Separá los párrafos con una línea en blanco.</p>
@@ -1418,6 +1649,20 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
 
   function exportCsv() {
     const t = C.compute(project, state.lib);
+    if (isWater()) {
+      const head = ['Instalacion', 'Fuente', 'Tipo', 'Categoria', 'Color', 'Incluida', 'Extraccion m3', 'Devolucion m3', 'Dato actividad', 'Unidad dato', 'Factor', 'L agua por unidad', 'Fuente factor', 'Agua m3', 'AWARE', 'Fuente AWARE', 'Escasez m3 eq', 'Incertidumbre %', 'Evidencia', 'Responsable', 'Justificacion'];
+      const rows = project.sources.map((s) => {
+        const cat = W.byId[s.catId] || {};
+        const r = t.rows.find((x) => x.s.id === s.id);
+        const f = cat.method === 'library' ? C.libFactor(state.lib, s.libraryFactorId) : null;
+        return [(project.groups.find((g) => g.id === s.groupId) || {}).name, s.description, W.KIND[cat.kind] || '', cat.name || '', cat.color || '', { yes: 'Si', no: 'No', pending: 'Pendiente' }[s.include],
+          r && cat.method === 'volume' ? r.withdrawal.toFixed(3) : '', r && cat.method === 'volume' ? r.returned.toFixed(3) : '', cat.method === 'library' ? s.quantity : '', cat.method === 'library' ? Un.label(s.unit) : '',
+          f ? f.code + ' ' + f.name : '', f ? f.value : '', f ? f.source : '', r ? r.m3.toFixed(4) : '', r && r.aware ? r.aware.value : '', r && r.aware ? r.aware.source : '', r && r.aware ? r.kg.toFixed(4) : '', r ? r.u.toFixed(1) : '', s.evidence, s.custodian, s.justification];
+      });
+      const csv = [head, ...rows].map((x) => x.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+      download(`${slug(state.client.name)}-${slug(state.fp.name)}.csv`, '\ufeff' + csv, 'text/csv;charset=utf-8');
+      return;
+    }
     const head = [S.FOOTPRINT_TYPES[project.type].groupName, 'Fuente', ...(project.type === 'organizacion' ? ['Alcance', 'Categoria', 'Categoria ISO'] : ['Tipo']), 'Incluida', 'Metodo', 'Factor', 'Valor factor', 'Unidad factor', 'Fuente factor', 'Dato actividad', 'Unidad dato', 'kgCO2e', 'Incertidumbre %', 'Evidencia', 'Responsable', 'Justificacion'];
     const rows = project.sources.map((s) => {
       const f = C.libFactor(state.lib, s.libraryFactorId);
@@ -1454,19 +1699,20 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
     const sugRow = ({ s, i }) => `<tr>
       <td>${esc(s.title)}${s.note ? `<div class="muted small">${esc(s.note)}</div>` : ''}${s.data ? ' <span class="badge">mejora del dato</span>' : ''}</td>
       <td>${esc(s.source)}${s.hotspot ? ' <span class="badge err">hotspot</span>' : ''}</td>
-      <td class="num">${fmtN(s.red, 0)}%<div class="muted small">${fmtK(s.kg)} kg</div></td>
+      <td class="num">${fmtN(s.red, 0)}%<div class="muted small">${fmtV(s.kg)} ${isWater() ? 'm³ eq' : 'kg'}</div></td>
       <td>${effortBadge(s.effort)}</td><td>${TERM_SHORT[s.term] || ''}</td>
       <td class="num">${inPlan(s) ? '<span class="badge ok">En el plan</span>' : `<button class="btn small" data-action="add-suggested" data-k="${i}">Agregar</button>`}</td></tr>`;
     const srcOpts = [['', 'Elegí una fuente…'], ...t.rows.filter((r) => !r.derived).map((r) => [r.s.id, r.s.description])];
     const max = hs.list.length ? hs.list[0].kg : 1;
-    return stepHead(stepNum('mejora'), 'Hotspots y plan de mejora', 'Identificá los puntos críticos (las fuentes que explican el 80% de las emisiones), marcá los quick wins y armá el plan de acción. Todo esto se incluye en el informe.') + `
+    return stepHead(stepNum('mejora'), 'Hotspots y plan de mejora', `Identificá los puntos críticos (las fuentes que explican el 80% ${isWater() ? 'de la huella de escasez' : 'de las emisiones'}), marcá` + '  los quick wins y armá el plan de acción. Todo esto se incluye en el informe.') + `
+      ${isWater() ? '<div class="callout"><p>En la huella hídrica los hotspots y las reducciones se calculan sobre la <strong>huella de escasez</strong> (agua azul × AWARE). El agua verde y la gris se gestionan aparte: tenelas en cuenta en el plan aunque no aparezcan en el ranking.</p></div>' : ''}
       ${t.isPartial ? partialBanner(t) : ''}
       <div class="card"><h2>Puntos críticos (Pareto 80/20)</h2>
-        <p>${hs.hot.length ? `<strong>${hs.hot.length} de ${hs.count} fuentes</strong> concentran el <strong>${fmtN(hs.hotShare, 0)}%</strong> de las emisiones.` : 'Todavía no hay fuentes calculadas.'}</p>
-        <div class="table-wrap"><table><thead><tr><th>#</th><th>Fuente</th><th></th><th class="num">kgCO₂e</th><th class="num">%</th><th class="num">% acum.</th></tr></thead><tbody>
+        <p>${hs.hot.length ? `<strong>${hs.hot.length} de ${hs.count} fuentes</strong> concentran el <strong>${fmtN(hs.hotShare, 0)}%</strong> ${isWater() ? 'de la huella de escasez' : 'de las emisiones'}.` : 'Todavía no hay fuentes calculadas.'}</p>
+        <div class="table-wrap"><table><thead><tr><th>#</th><th>Fuente</th><th></th><th class="num">${UL()}</th><th class="num">%</th><th class="num">% acum.</th></tr></thead><tbody>
           ${hs.list.map((h, k) => `<tr${h.hotspot ? ' class="hot"' : ''}><td>${k + 1}</td><td>${esc(h.row.s.description)}${h.row.derived ? ' <span class="badge">aguas arriba</span>' : ''} ${h.hotspot ? '<span class="badge err">hotspot</span>' : ''}</td>
             <td style="min-width:120px"><div class="bar-track"><div class="bar-fill${h.hotspot ? ' hot' : ''}" style="width:${(h.kg / max) * 100}%"></div></div></td>
-            <td class="num">${fmtK(h.kg)}</td><td class="num">${fmtN(h.share, 1)}</td><td class="num">${fmtN(h.cumShare, 1)}</td></tr>`).join('')}
+            <td class="num">${fmtV(h.kg)}</td><td class="num">${fmtN(h.share, 1)}</td><td class="num">${fmtN(h.cumShare, 1)}</td></tr>`).join('')}
         </tbody></table></div></div>
       <div class="card"><div class="card-head"><h2>Quick wins sugeridos</h2>${quick.some((x) => !inPlan(x.s)) ? '<button class="btn small" data-action="add-all-quick">Agregar todos al plan</button>' : ''}</div>
         <p class="muted small">Medidas de esfuerzo bajo y plazo corto sobre fuentes con peso. Los porcentajes son rangos típicos de referencia: ajustalos con el cliente.</p>
@@ -1478,13 +1724,13 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
           ${p.actions.map((a, i) => `<tr>
             <td data-label="Acción" style="min-width:220px">${field('', `p.actions.${i}.title`)}${Insights.isQuick(a) ? '<span class="badge ok">quick win</span>' : ''}</td>
             <td data-label="Fuente" style="min-width:160px">${field('', `p.actions.${i}.sourceId`, { type: 'select', rerender: true, options: srcOpts })}</td>
-            <td data-label="Reducción %" style="width:110px">${field('', `p.actions.${i}.reductionPct`, { type: 'number', min: 0, step: 'any' })}<div class="muted small num">${fmtK(Insights.actionKg(t, a))} kg</div></td>
+            <td data-label="Reducción %" style="width:110px">${field('', `p.actions.${i}.reductionPct`, { type: 'number', min: 0, step: 'any' })}<div class="muted small num">${fmtV(Insights.actionKg(t, a))} ${isWater() ? 'm³ eq' : 'kg'}</div></td>
             <td data-label="Esfuerzo" style="width:110px">${field('', `p.actions.${i}.effort`, { type: 'select', rerender: true, options: EFFORT_OPTS })}</td>
             <td data-label="Plazo" style="width:130px">${field('', `p.actions.${i}.term`, { type: 'select', rerender: true, options: TERM_OPTS })}</td>
             <td data-label="Responsable" style="min-width:120px">${field('', `p.actions.${i}.responsible`, { placeholder: 'Área' })}</td>
             <td class="stack-del"><button class="icon-btn" data-action="remove-action" data-i="${i}" title="Quitar">×</button></td></tr>`).join('')}
         </tbody></table></div>
-        <div class="callout" style="margin-top:12px"><p>Potencial de reducción del plan: <strong>${fmtK(plan.kg)} kgCO₂e</strong> (${fmtN(plan.pct, 1)}% del total). Las reducciones sobre una misma fuente no superan el 100% de esa fuente.</p></div>`
+        <div class="callout" style="margin-top:12px"><p>Potencial de reducción del plan: <strong>${fmtV(plan.kg)} ${UL()}</strong> (${fmtN(plan.pct, 1)}% del total). Las reducciones sobre una misma fuente no superan el 100% de esa fuente.</p></div>`
         : '<div class="empty">Agregá quick wins o acciones propias para armar el plan.</div>'}
       </div>`;
   }
@@ -1699,6 +1945,170 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
     }
   }
 
+  // ---------------- Compartir con QR (enlaces públicos) ----------------
+  const QR_URL = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
+  function loadQr() {
+    if (window.qrcode) return Promise.resolve(window.qrcode);
+    if (loadQr.p) return loadQr.p;
+    loadQr.p = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = QR_URL;
+      s.onload = () => (window.qrcode ? resolve(window.qrcode) : reject(new Error('No se inicializó el generador de QR.')));
+      s.onerror = () => { loadQr.p = null; reject(new Error('No se pudo descargar el generador de QR. Revisá tu conexión.')); };
+      document.head.appendChild(s);
+    });
+    return loadQr.p;
+  }
+  const publicUrl = (token) => `${location.origin}${location.pathname}#/p/${token}`;
+  function qrSvg(text, cell = 6) {
+    const q = window.qrcode(0, 'M');
+    q.addData(text); q.make();
+    return q.createSvgTag({ cellSize: cell, margin: 4, scalable: true });
+  }
+  async function loadLinks() {
+    state.linksError = null;
+    try { state.links = await DB.links.list(state.fp.id); }
+    catch (e) { state.links = []; state.linksError = /public_links|relation|schema cache|does not exist/i.test(e.message) ? 'missing' : e.message; }
+  }
+  async function openShare() {
+    ui.share = { mode: 'latest', versionId: state.versions[0] ? state.versions[0].id : '', busy: false };
+    ui.modal = 'share'; renderModal();
+    await loadLinks();
+    try { await loadQr(); } catch (e) { ui.share.qrError = e.message; }
+    renderModal();
+  }
+  function shareModal() {
+    const sh = ui.share || {};
+    const vLabel = (id) => { const v = state.versions.find((x) => x.id === id); return v ? `v${v.version} (${fmtDate(v.created_at)})` : 'versión eliminada'; };
+    if (state.linksError === 'missing') {
+      return modalShell('Compartir con QR', `<div class="callout warn"><p>Falta habilitar los enlaces públicos en la base de datos. En Supabase → <strong>SQL Editor</strong>, ejecutá el archivo <code>supabase/02_enlaces_publicos.sql</code> del repositorio y volvé a intentar.</p></div>`, 'narrow');
+    }
+    const links = state.links || [];
+    return modalShell('Compartir con QR', `
+      <p class="muted small">Tu cliente escanea el QR con el celular y ve la huella y el informe emitido, sin cuenta ni impresión. Solo se comparten versiones emitidas; nunca borradores. Podés desactivar un enlace cuando quieras.</p>
+      ${sh.qrError ? `<div class="callout danger"><p>${esc(sh.qrError)}</p></div>` : ''}
+      <div class="card" style="margin:12px 0">
+        <h3>Nuevo enlace</h3>
+        <label class="check"><input type="radio" name="share-mode" value="latest" data-bind="ui.share.mode" data-rerender${sh.mode === 'latest' ? ' checked' : ''}><span><strong>Siempre la última versión emitida</strong><br><small class="muted">Recomendado para etiquetas y envases: si emitís una versión nueva, el mismo QR la muestra.</small></span></label>
+        <label class="check" style="margin-top:8px"><input type="radio" name="share-mode" value="fixed" data-bind="ui.share.mode" data-rerender${sh.mode === 'fixed' ? ' checked' : ''}><span><strong>Una versión fija</strong><br><small class="muted">Siempre muestra exactamente la versión elegida.</small></span></label>
+        ${sh.mode === 'fixed' ? `<div style="margin-top:8px;max-width:280px">${field('Versión', 'ui.share.versionId', { type: 'select', options: state.versions.map((v) => [v.id, `v${v.version} · ${fmtDate(v.created_at)}`]) })}</div>` : ''}
+        <div class="row" style="margin-top:12px"><button class="btn" data-action="create-link" ${sh.busy ? 'disabled' : ''}>${sh.busy ? '<span class="spinner"></span>' : 'Crear enlace y QR'}</button></div>
+      </div>
+      ${links.length ? `<h3>Enlaces de esta huella</h3>${links.map((l) => {
+        const url = publicUrl(l.token);
+        return `<div class="share-item${l.active ? '' : ' off'}">
+          <div class="share-qr">${window.qrcode && l.active ? qrSvg(url, 4) : '<div class="empty small">QR desactivado</div>'}</div>
+          <div class="grow">
+            <div><strong>${l.version_id ? `Versión fija ${esc(vLabel(l.version_id))}` : 'Última versión emitida'}</strong> ${l.active ? '<span class="badge ok">Activo</span>' : '<span class="badge">Desactivado</span>'}</div>
+            <div class="share-url"><code>${esc(url)}</code></div>
+            <div class="muted small">${l.views || 0} visita(s)${l.last_viewed_at ? ` · última ${fmtDate(l.last_viewed_at)}` : ''} · creado ${fmtDate(l.created_at)}</div>
+            <div class="row" style="margin-top:8px">
+              ${l.active ? `<button class="btn small" data-action="copy-link" data-url="${esc(url)}">Copiar enlace</button>
+              <a class="btn ghost small" href="${esc(url)}" target="_blank" rel="noopener">Abrir</a>
+              <button class="btn ghost small" data-action="qr-png" data-url="${esc(url)}">Descargar QR (PNG)</button>
+              <button class="btn ghost small" data-action="qr-svg" data-url="${esc(url)}">QR para imprenta (SVG)</button>
+              <button class="btn danger small" data-action="toggle-link" data-id="${l.id}" data-active="0">Desactivar</button>`
+              : `<button class="btn ghost small" data-action="toggle-link" data-id="${l.id}" data-active="1">Reactivar</button>`}
+            </div>
+          </div></div>`;
+      }).join('')}` : '<p class="muted">Todavía no hay enlaces para esta huella.</p>'}`);
+  }
+  async function createLink() {
+    const sh = ui.share;
+    if (!state.versions.length) return toast('Primero emití una versión del informe.', true);
+    sh.busy = true; renderModal();
+    try {
+      const row = await DB.links.create({ footprint_id: state.fp.id, version_id: sh.mode === 'fixed' ? sh.versionId : null });
+      audit('enlace_publico_creado', { modo: sh.mode === 'fixed' ? 'version fija' : 'ultima version' });
+      state.links = [row, ...(state.links || [])];
+      toast('Enlace y QR creados.');
+    } catch (e) { toast('No se pudo crear el enlace: ' + e.message, true); }
+    sh.busy = false; renderModal();
+  }
+  function svgToPng(svg, size = 1024) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas'); c.width = size; c.height = size;
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, size, size); g.imageSmoothingEnabled = false; g.drawImage(img, 0, 0, size, size);
+        c.toBlob((b) => (b ? resolve(b) : reject(new Error('No se pudo generar el PNG.'))), 'image/png');
+      };
+      img.onerror = () => reject(new Error('No se pudo generar el PNG.'));
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    });
+  }
+  const qrName = () => `qr-${slug(state.client ? state.client.name : 'cliente')}-${slug(state.fp ? state.fp.name : 'huella')}`;
+
+  // ---------------- Página pública (lo que ve el cliente al escanear) ----------------
+  async function loadPublic(token) {
+    state.publicReport = undefined; ui.publicFull = false;
+    try { state.publicReport = await DB.links.publicReport(token); } catch (e) { state.publicReport = null; state.publicError = e.message; }
+  }
+  function publicCtx() {
+    const pr = state.publicReport;
+    const snap = pr.data;
+    const t = C.compute(snap.project, snap.lib || []);
+    return { project: snap.project, client: snap.client, lib: snap.lib || [], t, settings: snap.settings || settings, draft: false, version: pr.version, docId: pr.footprint_id,
+      issuer: snap.issuer || {}, history: snap.history || [], issuedAt: pr.created_at };
+  }
+  function renderPublic() {
+    const pr = state.publicReport;
+    if (!pr || !pr.data) {
+      return `<div class="card public-card" style="max-width:560px;margin:40px auto;text-align:center"><div class="big-num" style="font-size:2rem">—</div>
+        <h2>Informe no disponible</h2><p class="muted">El enlace no existe o fue desactivado por el emisor del informe.</p></div>`;
+    }
+    const ctx = publicCtx();
+    const { project: p, client: c, t, issuer: iss } = ctx;
+    const T = S.FOOTPRINT_TYPES[p.type];
+    let value, unit, subject, extra;
+    if (p.type === 'producto') { value = fmtK(t.perUnit, 3); unit = 'kg CO₂e'; subject = `por ${p.product.declaredUnit || 'unidad declarada'}`; extra = S.PRODUCT_BOUNDARIES[p.product.boundary] || ''; }
+    else if (p.type === 'evento') { value = t.perAttendee != null ? fmtK(t.perAttendee, 2) : '—'; unit = 'kg CO₂e'; subject = 'por asistente'; extra = `Total del evento: ${fmtK(t.total)} kg CO₂e · ${fmtN(p.event.attendees, 0)} asistentes`; }
+    else if (p.type === 'hidrica') { value = fmtM(t.total); unit = 'm³ eq'; subject = `huella de escasez de agua ${p.period.year}`; extra = `Agua azul: ${fmtM(t.blue)} m³ · verde: ${fmtM(t.green)} m³ · gris: ${fmtM(t.grey)} m³`; }
+    else { value = fmtT(t.total); unit = 't CO₂e'; subject = `inventario ${p.period.year}`; extra = `Alcance 1: ${fmtT(t.s1)} t · Alcance 2: ${fmtT(t.s2)} t · Alcance 3: ${fmtT(t.s3)} t`; }
+    const title = p.type === 'producto' ? p.product.name : p.type === 'evento' ? p.event.name : p.type === 'hidrica' ? `Huella hídrica ${p.period.year}` : `Huella organizacional ${p.period.year}`;
+    const groups = p.groups.map((g) => ({ name: g.name, v: t.byGroup[g.id] || 0 })).filter((g) => g.v > 0);
+    const max = Math.max(...groups.map((g) => g.v), 0) || 1;
+    const meta = R.docMeta(ctx);
+    const verified = p.purpose.verification === 'limited' || p.purpose.verification === 'reasonable';
+    return `
+      <div class="public-wrap">
+        <div class="card public-card">
+          <div class="report-eyebrow">${esc(T.name)}</div>
+          <h1 class="public-title">${esc(title)}</h1>
+          <div class="muted">${esc(c.name)}</div>
+          <div class="big-num">${value}<span> ${unit}</span></div>
+          <div class="public-subject">${esc(subject)}</div>
+          ${extra ? `<p class="muted small">${esc(extra)}</p>` : ''}
+          ${groups.length ? `<div class="public-bars">${groups.map((g) => `<div class="pb-row"><span>${esc(g.name)}</span><div class="bar-track"><div class="bar-fill" style="width:${(g.v / max) * 100}%"></div></div><span class="num">${fmtN((g.v / (t.total || 1)) * 100, 0)}%</span></div>`).join('')}</div>` : ''}
+          <dl class="public-meta">
+            <dt>Emitido por</dt><dd>${esc(iss.company || '—')}${iss.name ? ` · ${esc(iss.name)}` : ''}${iss.license ? `<br><small class="muted">${esc([iss.title, iss.license, iss.registry].filter(Boolean).join(' · '))}</small>` : ''}</dd>
+            <dt>Versión</dt><dd>v${pr.version} · ${esc(fmtDate(pr.created_at))}</dd>
+            <dt>Código</dt><dd>${esc(meta.code)}</dd>
+            <dt>Normas</dt><dd>${esc(T.norms)}</dd>
+            <dt>Verificación</dt><dd>${verified ? (p.type === 'hidrica' ? 'Revisión crítica externa' : 'Verificación externa (ISO 14064-3)') : 'No verificado por un tercero independiente'}</dd>
+          </dl>
+          ${pr.fixed && pr.latest_version > pr.version ? `<div class="callout warn"><p>Existe una versión más reciente de este informe (v${pr.latest_version}). Consultá al emisor.</p></div>` : ''}
+          <div class="row" style="margin-top:14px">
+            <button class="btn" data-action="public-toggle">${ui.publicFull ? 'Ocultar informe completo' : 'Ver informe completo'}</button>
+            <button class="btn ghost" data-action="public-word" ${ui.wordBusy ? 'disabled' : ''}>${ui.wordBusy ? '<span class="spinner"></span>' : 'Descargar Word'}</button>
+            <button class="btn ghost" data-action="print">Imprimir / PDF</button>
+          </div>
+        </div>
+        ${ui.publicFull ? `<article class="report" style="margin-top:16px">${R.toHtml(R.model(ctx))}</article>` : ''}
+        <p class="muted small public-foot">Esta página muestra la versión emitida del informe, que no puede modificarse. ${esc(iss.company || '')}${iss.email ? ' · ' + esc(iss.email) : ''}</p>
+      </div>`;
+  }
+  async function publicWord() {
+    ui.wordBusy = true; render();
+    try {
+      const ctx = publicCtx();
+      const blob = await R.toDocxBlob(R.model(ctx));
+      const name = ctx.project.type === 'producto' ? ctx.project.product.name : ctx.project.type === 'evento' ? ctx.project.event.name : ctx.project.type === 'hidrica' ? `huella-hidrica-${ctx.project.period.year}` : `inventario-${ctx.project.period.year}`;
+      download(`${slug(ctx.client.name)}-${slug(name)}-v${state.publicReport.version}.docx`, blob);
+    } catch (e) { toast('No se pudo generar el Word: ' + e.message, true); }
+    ui.wordBusy = false; render();
+  }
+
   // ============================================================
   // Modales
   // ============================================================
@@ -1715,6 +2125,7 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
     else if (m === 'client') el.innerHTML = modalShell('Nuevo cliente', `<form data-action-submit="create-client">${clientForm()}<div class="row" style="margin-top:16px"><span class="grow"></span><button class="btn ghost" type="button" data-action="close-modal">Cancelar</button><button class="btn" type="submit">Crear cliente</button></div></form>`, 'narrow');
     else if (m === 'footprint') el.innerHTML = footprintModal();
     else if (m === 'import' && ui.import) el.innerHTML = importModal();
+    else if (m === 'share') el.innerHTML = shareModal();
   }
   function footprintModal() {
     const f = ui.form;
@@ -1723,7 +2134,7 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
       <div class="type-cards">${Object.entries(S.FOOTPRINT_TYPES).map(([k, v]) => `<label class="type-card${f.type === k ? ' on' : ''}"><input type="radio" name="fptype" value="${k}" data-bind="ui.form.type" data-rerender${f.type === k ? ' checked' : ''}>
         <strong>${v.name}</strong><span class="muted small">${v.desc}</span><span class="badge">${v.norms}</span></label>`).join('')}</div>
       <div class="grid" style="margin-top:14px">
-        ${field(f.type === 'evento' ? 'Nombre del evento' : f.type === 'producto' ? 'Producto' : 'Nombre de la huella', 'ui.form.name', { required: true, placeholder: f.type === 'evento' ? 'Convención comercial 2025' : f.type === 'producto' ? 'Caja premium para vino' : 'Inventario GEI 2025' })}
+        ${field(f.type === 'evento' ? 'Nombre del evento' : f.type === 'producto' ? 'Producto' : 'Nombre de la huella', 'ui.form.name', { required: true, placeholder: f.type === 'evento' ? 'Convención comercial 2025' : f.type === 'producto' ? 'Caja premium para vino' : f.type === 'hidrica' ? 'Huella hídrica 2026' : 'Inventario GEI 2025' })}
         ${field('Año', 'ui.form.year', { type: 'number', step: 1 })}
       </div>
       <div class="row" style="margin-top:16px"><span class="grow"></span><button class="btn ghost" type="button" data-action="close-modal">Cancelar</button><button class="btn" type="submit" ${f.type ? '' : 'disabled'}>Crear</button></div></form>`);
@@ -1770,6 +2181,21 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
   const actions = {
     'scroll-to'(d) { const el = document.getElementById(d.target); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
     'import-open'(d) { openImport(d.client || null); },
+    'share-open'() { openShare(); },
+    'create-link'() { createLink(); },
+    async 'copy-link'(d) { try { await navigator.clipboard.writeText(d.url); toast('Enlace copiado.'); } catch { prompt('Copiá el enlace:', d.url); } },
+    async 'toggle-link'(d) {
+      try {
+        const row = await DB.links.update(d.id, { active: d.active === '1' });
+        state.links = state.links.map((l) => (l.id === row.id ? row : l));
+        audit(row.active ? 'enlace_publico_reactivado' : 'enlace_publico_desactivado', {});
+        toast(row.active ? 'Enlace reactivado.' : 'Enlace desactivado: el QR ya no muestra el informe.'); renderModal();
+      } catch (e) { toast(e.message, true); }
+    },
+    async 'qr-png'(d) { try { await loadQr(); download(qrName() + '.png', await svgToPng(qrSvg(d.url, 10))); } catch (e) { toast(e.message, true); } },
+    async 'qr-svg'(d) { try { await loadQr(); download(qrName() + '.svg', qrSvg(d.url, 10), 'image/svg+xml'); } catch (e) { toast(e.message, true); } },
+    'public-toggle'() { ui.publicFull = !ui.publicFull; render(); },
+    'public-word'() { if (!ui.wordBusy) publicWord(); },
     'run-import'() { runImport(); },
     'add-suggested'(d) { const s = ui.suggestions && ui.suggestions[Number(d.k)]; if (!s) return; project.actions = project.actions || []; project.actions.push(suggestionToAction(s)); saveFootprint(); render(); },
     'add-all-quick'() { project.actions = project.actions || []; (ui.suggestions || []).filter((s) => s.quick && !project.actions.some((a) => a.sourceId === s.sourceId && a.title === s.title)).forEach((s) => project.actions.push(suggestionToAction(s))); saveFootprint(); render(); },
@@ -1805,9 +2231,9 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
     },
 
     // ----- factores -----
-    'new-factor'() { ui.form = { activity_unit: '' }; ui.modal = 'factor'; renderModal(); },
-    'new-factor-inline'(d) { ui.form = { activity_unit: '', __forSource: d.id }; ui.modal = 'factor'; renderModal(); },
-    'edit-factor'(d) { const f = state.lib.find((x) => x.id === d.id); ui.form = { ...f }; ui.modal = 'factor'; renderModal(); },
+    'new-factor'() { ui.form = { activity_unit: '', magnitude: 'co2e' }; ui.modal = 'factor'; renderModal(); },
+    'new-factor-inline'(d) { ui.form = { activity_unit: '', magnitude: isWater() ? 'agua' : 'co2e', __forSource: d.id }; ui.modal = 'factor'; renderModal(); },
+    'edit-factor'(d) { const f = state.lib.find((x) => x.id === d.id); ui.form = { ...f, magnitude: f.magnitude || 'co2e' }; ui.modal = 'factor'; renderModal(); },
     async 'delete-factor'(d) {
       const f = state.lib.find((x) => x.id === d.id);
       if (!confirm(`¿Eliminar el factor ${f.code}? Las fuentes que lo usan quedarán inválidas hasta que elijas otro.`)) return;
@@ -1825,7 +2251,7 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
       } catch (e) { toast(e.message, true); }
     },
     'export-factors'() {
-      const csv = [['Codigo', 'Actividad', 'Factor', 'Unidad del factor', 'Fuente', 'Año', 'Incertidumbre', 'Notas'], ...state.lib.map((f) => [f.code, f.name, f.value, 'kgCO2e/' + Un.label(f.activity_unit), f.source, f.year, f.uncertainty, f.notes])]
+      const csv = [['Codigo', 'Actividad', 'Factor', 'Unidad del factor', 'Fuente', 'Año', 'Incertidumbre', 'Notas'], ...state.lib.map((f) => [f.code, f.name, f.value, (W.isWaterFactor(f) ? 'L agua/' : 'kgCO2e/') + Un.label(f.activity_unit), f.source, f.year, f.uncertainty, f.notes])]
         .map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
       download(`factores-${slug(state.client.name)}.csv`, '﻿' + csv, 'text/csv;charset=utf-8');
     },
@@ -1869,7 +2295,8 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
       const T = S.FOOTPRINT_TYPES[project.type];
       project.groups.push(project.type === 'organizacion'
         ? { id: uid(), name: '', type: 'office', region: 'AR', address: '', province: '', equity: 100, control: true }
-        : { id: uid(), name: `${T.groupName} ${project.groups.length + 1}`, description: '' });
+        : isWater() ? newWaterGroup(`${T.groupName} ${project.groups.length + 1}`)
+          : { id: uid(), name: `${T.groupName} ${project.groups.length + 1}`, description: '' });
       saveFootprint(); render();
     },
     'add-lifecycle'() {
@@ -1986,6 +2413,9 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
       if (!f.activity_unit) return toast('Elegí la unidad de actividad.', true);
       if (!String(f.source || '').trim() && !confirm('El factor no tiene fuente o referencia. Para un informe verificable conviene documentarla. ¿Guardar igual?')) return;
       const row = { code: f.code.trim(), name: f.name.trim(), value: Number(f.value), activity_unit: f.activity_unit, source: f.source || null, year: f.year || null, uncertainty: f.uncertainty === '' ? null : f.uncertainty ?? null, notes: f.notes || null };
+      // La columna magnitude la agrega supabase/03_huella_hidrica.sql: solo se envía si hace falta, para no romper bases sin migrar
+      const prev = f.id ? state.lib.find((x) => x.id === f.id) : null;
+      if (f.magnitude === 'agua' || (prev && 'magnitude' in prev)) row.magnitude = f.magnitude || 'co2e';
       try {
         let saved;
         if (f.id) saved = await DB.factors.update(f.id, row);
@@ -2083,7 +2513,7 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
     const step = (n, title, items, tip) => `<div class="help-step"><div class="help-num">${n}</div><div><h3>${title}</h3><ol class="help-list">${items.map((i) => `<li>${i}</li>`).join('')}</ol>${tip ? `<div class="help-tip">💡 ${tip}</div>` : ''}</div></div>`;
     const faq = (q, a) => `<details class="faq"><summary>${q}</summary><div>${a}</div></details>`;
     const btn = (t) => `<span class="kbd">${t}</span>`;
-    const sections = [['h-primera', 'Primera vez'], ['h-cliente', 'Cada cliente'], ['h-huella', 'Cada huella'], ['h-fuentes', 'Cargar fuentes'], ['h-informe', 'Resultados e informe'], ['h-documento', 'Qué incluye el informe'], ['h-etiquetas', 'Etiquetas'], ['h-glosario', 'Glosario'], ['h-problemas', 'Preguntas frecuentes']];
+    const sections = [['h-primera', 'Primera vez'], ['h-cliente', 'Cada cliente'], ['h-huella', 'Cada huella'], ['h-fuentes', 'Cargar fuentes'], ['h-informe', 'Resultados e informe'], ['h-documento', 'Qué incluye el informe'], ['h-hidrica', 'Huella hídrica'], ['h-etiquetas', 'Etiquetas'], ['h-glosario', 'Glosario'], ['h-problemas', 'Preguntas frecuentes']];
     return pageHead('Ayuda', 'Instrucciones de uso', 'Guía paso a paso. Seguí las secciones en orden la primera vez; después usala como consulta.') + `
       <div class="help-index">${sections.map(([id, t]) => `<button class="chip" data-action="scroll-to" data-target="${id}">${t}</button>`).join('')}</div>
 
@@ -2203,6 +2633,12 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
           `${btn('Emitir informe (versión N)')}: versión final para entregar. Se habilita con el 100% y sin errores; te pide una <strong>descripción del cambio</strong>, guarda una copia que no se puede modificar y descarga el Word “vN”.`,
           `${btn('Imprimir / PDF')}: abre la impresión del navegador (podés elegir “Guardar como PDF”). Es una salida rápida; el Word tiene mejor formato.`,
         ], 'Las versiones anteriores quedan en el paso Informe, cuadro “Versiones emitidas”, con su botón para volver a descargarlas.')}
+        ${step(6, 'Compartí el informe con un QR (sin imprimir)', [
+          `Después de emitir, tocá ${btn('Compartir con QR')}.`,
+          'Elegí <strong>Siempre la última versión emitida</strong> (ideal para etiquetas y envases: si emitís una versión nueva, el mismo QR la muestra) o <strong>Una versión fija</strong>.',
+          `Tocá ${btn('Crear enlace y QR')} y descargá el QR: ${btn('Descargar QR (PNG)')} para documentos y redes, o ${btn('QR para imprenta (SVG)')} para etiquetas.`,
+          'Tu cliente escanea el QR y ve la huella (por ejemplo, “0,515 kg CO₂e por souvenir”), el emisor, la versión y el informe completo, y puede descargarlo en Word o PDF. No necesita cuenta.',
+        ], 'En el mismo cuadro ves cuántas veces se abrió cada enlace y podés desactivarlo cuando quieras: el QR deja de mostrar el informe.')}
       </div>
 
       <div class="card" id="h-documento"><h2>Qué incluye el informe Word</h2>
@@ -2218,6 +2654,17 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
           <li><strong>Contraportada</strong>.</li>
         </ol>
         <p class="muted small">Cada página interior lleva <strong>membrete superior</strong> (empresa emisora · título y cliente · código, versión y fecha) e <strong>inferior</strong> (empresa y profesional · página X de Y · confidencialidad).</p>
+      </div>
+
+      <div class="card" id="h-hidrica"><h2>Huella hídrica</h2>
+        <p>Se crea igual que las otras (${btn('+ Nueva huella')} → <strong>Huella hídrica</strong>) y sigue ISO 14046 con el método AWARE. Tiene sus propios pasos:</p>
+        <ol class="help-list">
+          <li><strong>Instalaciones y cuencas:</strong> para cada instalación, la cuenca de donde toma el agua y su <strong>factor AWARE</strong> (0,1 a 100), con la fuente.</li>
+          <li><strong>Fuentes directas:</strong> agua de red, pozo, río o acequia, cargadas como volumen extraído y devuelto. La devolución solo descuenta si vuelve a la misma cuenca.</li>
+          <li><strong>Agua verde:</strong> lluvia que usa la vegetación propia. <strong>Agua gris:</strong> carga contaminante ÷ (concentración máxima − natural).</li>
+          <li><strong>Fuentes indirectas:</strong> electricidad, combustibles y compras, con un factor de la biblioteca de magnitud <strong>Agua</strong> (litros por unidad) y el factor AWARE de la región donde se consume esa agua.</li>
+        </ol>
+        <p class="muted small">Indicador principal: <strong>huella de escasez</strong> = agua azul consumida × AWARE, en m³ equivalentes mundiales. El agua verde y la gris se informan aparte. Antes de usarla por primera vez hay que ejecutar <code>supabase/03_huella_hidrica.sql</code> en Supabase.</p>
       </div>
 
       <div class="card" id="h-etiquetas"><h2>Qué significa cada etiqueta</h2>
@@ -2279,6 +2726,8 @@ Descripción de esta versión (aparece en el control de versiones):`, nextV === 
         ${faq('¿Dónde veo las versiones anteriores?', 'En la huella → paso <strong>Informe</strong> → cuadro <strong>Versiones emitidas</strong>. Cada versión tiene su botón Descargar Word y se descarga exactamente como se emitió.')}
         ${faq('Edité una huella emitida', 'Vuelve a estado borrador. La versión emitida sigue guardada sin cambios; para entregar la corrección, emití la versión siguiente.')}
         ${faq('El índice del Word aparece vacío', 'Al abrir el archivo, Word pregunta si actualiza los campos: respondé <strong>Sí</strong>. Si no lo preguntó, hacé clic derecho sobre el índice → <strong>Actualizar campos</strong> → Actualizar toda la tabla.')}
+        ${faq('¿Qué ve mi cliente al escanear el QR?', 'Una página con la huella destacada (por unidad declarada, por asistente o el total del inventario), el desglose por etapa o componente, el emisor con su matrícula, la versión, las normas y si fue verificado. Con <strong>Ver informe completo</strong> lee el informe entero y puede descargarlo. Nunca ve borradores ni las notas internas del cliente.')}
+        ${faq('“Compartir con QR” dice que falta habilitar los enlaces públicos', 'Hay que ejecutar una sola vez el archivo <code>supabase/02_enlaces_publicos.sql</code> en Supabase → SQL Editor.')}
         ${faq('Quiero cambiar la introducción o las conclusiones del informe', 'En el paso Informe, sección <strong>Textos del informe</strong>, escribí tu texto (separá los párrafos con una línea en blanco). Si lo dejás vacío, se usa el texto automático.')}
       </div>`;
   }

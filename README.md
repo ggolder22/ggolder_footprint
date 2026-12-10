@@ -9,8 +9,9 @@ Aplicación web para consultoras y profesionales que calculan huellas de carbono
 | **Organizacional** | GHG Protocol Corporate Standard · ISO 14064-1:2018 | tCO₂e/año por Alcance 1, 2 y 3 y por categoría ISO 1 a 6 | Consolidación, instalaciones, límites de informe con criterios de relevancia, año base, Alcance 2 dual (ubicación y mercado) |
 | **De evento** | GHG Protocol + ISO 20121:2024 | kgCO₂e del evento y kgCO₂e/asistente, por componente | Límites temporal y espacial, componentes, escenarios de reducción, matriz de gestión ISO 20121 |
 | **De producto** | ISO 14067:2018 · GHG Product Standard · ISO 14040/44 | kgCO₂e por unidad declarada, por etapa | Unidad declarada, lote, límite del sistema, criterio de asignación, sensibilidad |
+| **Hídrica** | ISO 14046:2014 (método AWARE) · Water Footprint Assessment Manual (WFN, 2011) | m³ de agua azul, verde y gris, y huella de escasez en m³ eq mundiales | Instalaciones con su cuenca y factor AWARE, agua directa (extracción − devolución), agua gris (carga ÷ (Cmáx − Cnat)), agua indirecta con factores de agua (L/unidad), indicadores GRI 303 |
 
-Las tres huellas **nunca se suman entre sí**: tienen objetos de estudio y límites distintos.
+Las cuatro huellas **nunca se suman entre sí**: tienen objetos de estudio, límites o unidades distintos.
 
 ## Qué hace
 
@@ -27,6 +28,7 @@ Las tres huellas **nunca se suman entre sí**: tienen objetos de estudio y lími
 index.html, styles.css    Interfaz (sin build)
 js/standards.js           Contenido normativo, tipos de huella y validación de CUIT
 js/units.js               Catálogo de unidades, conversión y control de coherencia
+js/water.js               Huella hídrica: categorías de agua, validación y cálculo (azul, verde, gris, AWARE)
 js/calc.js                Motor de cálculo, validación, completitud, escenarios y sensibilidad
 js/report.js              Modelo de informe por tipo → HTML y Word
 js/db.js                  Acceso a Supabase (auth y tablas)
@@ -45,6 +47,12 @@ supabase/schema.sql       Tablas, seguridad por fila (RLS), auditoría y funcion
 3. En **Authentication → URL Configuration**, cargá en **Site URL** la dirección de tu sitio en Vercel (p. ej. `https://ggolder-footprint.vercel.app`) y agregala también en **Redirect URLs**. Esto hace que funcionen los emails de confirmación y de recuperación de contraseña.
 4. Opcional: en **Authentication → Providers → Email** podés desactivar *Confirm email* para pruebas internas.
 5. En **Project Settings → Data API**, copiá la *Project URL*. En **Project Settings → API Keys**, copiá la *Publishable key* (`sb_publishable_…`) y la *Secret key* (`sb_secret_…`).
+
+### 1b. Enlaces públicos con QR
+Ejecutá también, en **SQL Editor**, el archivo `supabase/02_enlaces_publicos.sql`. Habilita el botón **Compartir con QR**: crea un enlace público, que se puede desactivar, para que el cliente vea el informe emitido escaneando un QR, sin cuenta. La lectura pública solo devuelve versiones emitidas de enlaces activos y nunca las notas ni los contactos internos del cliente.
+
+### 1c. Huella hídrica
+Ejecutá también, en **SQL Editor**, el archivo `supabase/03_huella_hidrica.sql`. Agrega el tipo de huella `hidrica` y la columna `magnitude` de la biblioteca de factores (`co2e` = kgCO₂e por unidad; `agua` = litros de agua consumida por unidad). Sin este paso, la app de carbono sigue funcionando, pero no se pueden crear huellas hídricas ni factores de agua.
 
 ### 2. Vercel
 En **Settings → Environment Variables**, cargá:

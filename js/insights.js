@@ -77,16 +77,51 @@
   ];
   const GENERIC = [{ title: 'Revisar con el área responsable opciones de reducción para esta fuente', red: 5, effort: 'medio', term: 'mediano', cost: 'medio' }];
 
+  // Huella hídrica (la reducción se expresa sobre la huella de escasez de la fuente)
+  const WATER_LIB = [
+    { key: 'w_riego', match: (c) => ['w_superficial', 'w_subterranea'].includes(c.cat) || /riego|jard[ií]n|parque|c[eé]sped/.test(c.txt), actions: [
+      { title: 'Riego por goteo o microaspersión, en horario nocturno y según la demanda del cultivo', red: 30, effort: 'medio', term: 'corto', cost: 'medio' },
+      { title: 'Reemplazar césped por especies nativas de bajo requerimiento hídrico (xerojardinería)', red: 40, effort: 'medio', term: 'mediano', cost: 'medio' },
+      { title: 'Medir la extracción con caudalímetro (mejora del dato)', red: 0, effort: 'bajo', term: 'corto', cost: 'bajo', data: true },
+    ] },
+    { key: 'w_red', match: (c) => c.cat === 'w_red' || /agua de red|ba[nñ]o|sanitario|limpieza|lavado/.test(c.txt), actions: [
+      { title: 'Detección y reparación de pérdidas; aireadores y mochilas de doble descarga', red: 15, effort: 'bajo', term: 'corto', cost: 'bajo' },
+      { title: 'Lavado de vehículos y limpieza en seco o con agua reutilizada', red: 10, effort: 'bajo', term: 'corto', cost: 'bajo' },
+      { title: 'Captación de agua de lluvia y reúso de aguas grises para riego', red: 20, effort: 'medio', term: 'mediano', cost: 'medio' },
+    ] },
+    { key: 'w_paneles', match: (c) => /panel|m[oó]dulo|fotovolt|solar/.test(c.txt), actions: [
+      { title: 'Limpieza de paneles en seco (cepillo o robot) y solo cuando la pérdida de generación lo justifica', red: 60, effort: 'bajo', term: 'corto', cost: 'bajo' },
+      { title: 'Usar agua desmineralizada en ciclo cerrado o recuperar el agua de lavado', red: 30, effort: 'medio', term: 'mediano', cost: 'medio' },
+    ] },
+    { key: 'w_elec', match: (c) => c.cat === 'w_elec' || /electric|kwh/.test(c.txt), actions: [
+      { title: 'Eficiencia eléctrica: iluminación LED, apagado programado y climatización eficiente', red: 10, effort: 'bajo', term: 'corto', cost: 'bajo' },
+      { title: 'Autogeneración solar fotovoltaica (casi no consume agua al operar)', red: 60, effort: 'alto', term: 'largo', cost: 'alto' },
+    ] },
+    { key: 'w_comb', match: (c) => c.cat === 'w_comb' || /di[eé]sel|nafta|gasoil|combustible/.test(c.txt), actions: [
+      { title: 'Conducción eficiente y optimización de rutas para bajar el consumo de combustible', red: 7, effort: 'bajo', term: 'corto', cost: 'bajo' },
+    ] },
+    { key: 'w_gris', match: (c) => c.cat === 'w_gris' || /efluente|vertido|cloaca/.test(c.txt), actions: [
+      { title: 'Reducir la carga en origen: productos de limpieza biodegradables y separación de grasas', red: 20, effort: 'bajo', term: 'corto', cost: 'bajo' },
+      { title: 'Tratamiento propio de efluentes antes del vertido', red: 60, effort: 'alto', term: 'largo', cost: 'alto' },
+    ] },
+    { key: 'w_compras', match: (c) => c.cat === 'w_compras', actions: [
+      { title: 'Pedir a los proveedores principales su huella hídrica o una EPD (mejora del dato)', red: 0, effort: 'bajo', term: 'corto', cost: 'bajo', data: true },
+      { title: 'Compras con criterio hídrico: proveedores de cuencas con menos estrés', red: 10, effort: 'medio', term: 'mediano', cost: 'medio' },
+    ] },
+  ];
+  const WATER_GENERIC = [{ title: 'Revisar con el área responsable opciones para reducir el consumo de agua de esta fuente', red: 5, effort: 'medio', term: 'mediano', cost: 'medio' }];
+
   function contextOf(row) {
     const s = row.s;
     const txt = [s.description, s.activityType, s.notes, s.factor && s.factor.name, s.result && s.result.factorCode].filter(Boolean).join(' ').toLowerCase();
     return { cat: s.catId, txt };
   }
 
-  function actionsFor(row) {
+  function actionsFor(row, type) {
     const c = contextOf(row);
-    const hits = LIB.filter((g) => g.match(c));
-    const list = (hits.length ? hits.flatMap((g) => g.actions) : GENERIC);
+    const water = type === 'hidrica';
+    const hits = (water ? WATER_LIB : LIB).filter((g) => g.match(c));
+    const list = (hits.length ? hits.flatMap((g) => g.actions) : water ? WATER_GENERIC : GENERIC);
     const seen = new Set();
     return list.filter((a) => (seen.has(a.title) ? false : seen.add(a.title)));
   }
@@ -96,7 +131,7 @@
     const hs = hotspots(t);
     const out = [];
     hs.list.forEach((h) => {
-      actionsFor(h.row).forEach((a) => {
+      actionsFor(h.row, t.type).forEach((a) => {
         const kg = h.kg * num(a.red) / 100;
         const quick = a.effort === 'bajo' && a.term === 'corto' && num(a.red) > 0 && (h.hotspot || h.share >= 2);
         out.push({ sourceId: h.row.s.id, source: h.row.s.description, sourceKg: h.kg, share: h.share, hotspot: h.hotspot, ...a, kg, quick });
