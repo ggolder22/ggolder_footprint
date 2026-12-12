@@ -5,8 +5,11 @@
 <title>Manual de uso — Huella de Carbono e Hídrica</title>
 <style>
   @page { size: A4; margin: 20mm 18mm 20mm 18mm;
-    @bottom-center { content: "Manual de uso · Huella de Carbono e Hídrica · página " counter(page) " de " counter(pages); font: 8pt "Segoe UI", Arial, sans-serif; color: #7a847f; } }
-  @page :first { margin: 0; @bottom-center { content: none; } }
+    @top-left { content: "MAN-HCH-001 · Manual de uso · Huella de Carbono e Hídrica"; font: 8pt "Segoe UI", Arial, sans-serif; color: #7a847f; }
+    @top-right { content: "Versión 1.1 · 12/12/2026"; font: 8pt "Segoe UI", Arial, sans-serif; color: #7a847f; }
+    @bottom-left { content: "Uso exclusivo de CSPM y personas autorizadas · Prohibida su reproducción"; font: 7.5pt "Segoe UI", Arial, sans-serif; color: #7a847f; }
+    @bottom-right { content: "Página " counter(page) " de " counter(pages); font: 8pt "Segoe UI", Arial, sans-serif; color: #7a847f; } }
+  @page :first { margin: 0; @top-left { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-right { content: none; } }
   :root { --g: #1f7a5a; --g2: #e7f3ee; --w: #1689b0; --w2: #e5f3f8; --warn: #9a6b00; --warn2: #fff4dc; --t: #1d2622; --m: #5d6a64; --b: #d6dfda; }
   * { box-sizing: border-box; }
   html { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.2pt; color: var(--t); line-height: 1.5; }
@@ -40,6 +43,13 @@
   .cover .eyebrow { letter-spacing: .14em; text-transform: uppercase; font-size: 10pt; opacity: .85; }
   .cover h1 { color: #fff; border: 0; font-size: 34pt; margin: 6mm 0 4mm; break-before: auto; padding: 0; }
   .cover .sub { font-size: 14pt; opacity: .95; max-width: 140mm; }
+  .cover .author { margin-top: 14mm; font-size: 11pt; line-height: 1.6; }
+  .cover .author strong { font-size: 13pt; }
+  .cover .restrict { display: inline-block; margin-top: 8mm; border: 1.5px solid rgba(255,255,255,.85); border-radius: 4px; padding: 1.5mm 4mm; font-size: 9pt; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+  .ctrl td:first-child { width: 32%; font-weight: 600; color: var(--m); }
+  .sign td { height: 11mm; vertical-align: bottom; color: var(--m); font-size: 8.5pt; }
+  .legal { break-inside: avoid; font-size: 8.8pt; color: #3c4742; border: 1px solid var(--b); border-radius: 6px; padding: 3mm 4mm; }
+  .legal p { margin-bottom: 1.8mm; }
   .cover .norms { margin-top: auto; font-size: 9.5pt; opacity: .9; border-top: 1px solid rgba(255,255,255,.4); padding-top: 5mm; }
   .toc h1 { margin-top: 0; }
   .toc ol { list-style: none; padding: 0; }
@@ -69,7 +79,41 @@
   <div class="eyebrow">Manual de uso</div>
   <h1>Huella de Carbono e Hídrica</h1>
   <div class="sub">Cómo calcular huellas de carbono (organización, evento y producto) y huellas hídricas para tus clientes, paso a paso, desde la cuenta hasta el informe final.</div>
-  <div class="norms">GHG Protocol · ISO 14064-1:2018 · ISO 14067:2018 · ISO 20121:2024 · ISO 14046:2014 (método AWARE) · Water Footprint Assessment Manual (WFN, 2011)<br>Versión del manual: diciembre de 2026</div>
+  <div class="author">Elaborado por<br><strong>Ing. German Golder</strong><br>para CSPM</div>
+  <div><span class="restrict">Documento controlado · Uso exclusivo de CSPM</span></div>
+  <div class="norms">GHG Protocol · ISO 14064-1:2018 · ISO 14067:2018 · ISO 20121:2024 · ISO 14046:2014 (método AWARE) · Water Footprint Assessment Manual (WFN, 2011)<br>Código MAN-HCH-001 · Versión 1.1 · 12 de diciembre de 2026<br>© 2026 Ing. German Golder. Todos los derechos reservados. Prohibida su reproducción total o parcial sin autorización escrita.</div>
+</section>
+
+<section>
+  <h1>Control del documento</h1>
+  <table class="ctrl">
+    <tr><th colspan="2">Identificación</th></tr>
+    <tr><td>Título</td><td>Manual de uso — Huella de Carbono e Hídrica</td></tr>
+    <tr><td>Código</td><td>MAN-HCH-001</td></tr>
+    <tr><td>Versión vigente</td><td>1.1 — 12/12/2026</td></tr>
+    <tr><td>Estado</td><td>Vigente</td></tr>
+    <tr><td>Clasificación</td><td>Confidencial — uso interno de CSPM</td></tr>
+    <tr><td>Distribución</td><td>CSPM y personas autorizadas por escrito por el autor. Las copias impresas o descargadas no están controladas: verificá que estés usando la versión vigente.</td></tr>
+  </table>
+  <table class="ctrl sign">
+    <tr><th>Rol</th><th>Nombre</th><th style="width:24%">Firma</th><th style="width:16%">Fecha</th></tr>
+    <tr><td>Elaborado por</td><td>Ing. German Golder</td><td></td><td>12/12/2026</td></tr>
+    <tr><td>Revisado por</td><td></td><td></td><td></td></tr>
+    <tr><td>Aprobado por</td><td></td><td></td><td></td></tr>
+  </table>
+  <h2>Historial de versiones</h2>
+  <table>
+    <tr><th style="width:12%">Versión</th><th style="width:16%">Fecha</th><th>Descripción del cambio</th><th style="width:22%">Autor</th></tr>
+    <tr><td>1.0</td><td>10/12/2026</td><td>Emisión inicial: uso de la app, huella de carbono y huella hídrica (ISO 14046).</td><td>Ing. German Golder</td></tr>
+    <tr><td>1.1</td><td>12/12/2026</td><td>Página pública del QR solo con descarga en PDF. Se agregan control del documento y aviso legal.</td><td>Ing. German Golder</td></tr>
+  </table>
+  <h2>Aviso legal y propiedad intelectual</h2>
+  <div class="legal">
+    <p>© 2026 Ing. German Golder. Todos los derechos reservados. Este manual y la aplicación que describe son obra de su autor y están protegidos por la Ley 11.723 de Propiedad Intelectual de la República Argentina.</p>
+    <p><strong>Uso exclusivo de CSPM y de las personas autorizadas</strong> por escrito por el autor. Queda prohibida su reproducción total o parcial, distribución, comunicación pública, transformación o cesión a terceros, por cualquier medio, sin autorización previa y escrita.</p>
+    <p>Los nombres, logotipos y marcas de CSPM y de la aplicación pertenecen a sus titulares. Las normas y metodologías citadas (GHG Protocol, ISO, WULCA, Water Footprint Network) pertenecen a sus respectivos autores y se mencionan solo como referencia.</p>
+    <p>La aplicación es una herramienta de cálculo: los resultados dependen de los datos y factores cargados por el usuario. La responsabilidad técnica de cada informe corresponde al profesional que lo firma.</p>
+  </div>
 </section>
 
 <section class="toc">
